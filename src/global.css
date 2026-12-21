@@ -1,0 +1,21 @@
+:root{
+    --bg: #1f1e1d;
+    --surface: #2a2927;
+    --surface-2: #353431;
+    --border: #3e3d39;
+
+    --text: #ece9e2;
+    --text-muted: #a3a09a;
+
+    --accent: #9b2c2c;
+    --accent-hover: #b33a3a;
+    --accent-dim: #5c1f1f;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text-muted);
+    list-style: none;
+    font-family: 'Fira Code Variable', monospace;
+}

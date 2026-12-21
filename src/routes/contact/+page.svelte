@@ -1,0 +1,147 @@
+<script>
+  import github from '#lib/icons/github.svg?raw';
+  import globe from '#lib/icons/globe.svg?raw';
+  import mail from '#lib/icons/mail.svg?raw';
+</script>
+
+<main>
+    <div class="decor">
+        <hr class="left-line"/>
+        <hr class="right-line"/>
+    </div>
+
+    <div class="both">
+        <div class="left">
+            <hr class="divider"/>
+
+            <h2 class="name"> MITCHELL GLIHA </h2>
+
+            <ul class="info">
+                <li>CS Student @ UCF</li>
+                <li>Junior, Computer Science</li>
+                <li>FOCUS - Software, Applications</li>
+                <li></li>
+            </ul>
+
+            <ul class="socials">
+                <li><a href="https://mgliha.com" aria-label="Website">{@html globe}</a></li>
+                <li><a href="https://github.com/atlas-null" aria-label="Github">{@html github}</a></li>
+                <li><a href="mailto:a@gmail.com" aria-label="Email">{@html mail}</a></li>
+            </ul>
+
+            <hr class="divider"/>
+        </div>
+
+        <div class="right">
+            <hr class="divider"/>
+
+            <h2 class="name"> JAKE LIENHART </h2>
+
+            <ul class="info">
+                <li>CS Student @ UCF</li>
+                <li>Junior, Computer Science</li>
+                <li>FOCUS - Machine Learning, Cybersecurity</li>
+                <li></li>
+            </ul>
+
+            <ul class="socials">
+                <li><a href="https://jlienhart.com" aria-label="Website">{@html globe}</a></li>
+                <li><a href="https://github.com/manaphoris" aria-label="Github">{@html github}</a></li>
+                <li><a href="mailto:a@gmail.com" aria-label="Email">{@html mail}</a></li>
+            </ul>
+
+            <hr class="divider"/>
+        </div>
+    </div>
+</main>
+
+<style>
+    .both {
+        display: flex;
+        position: relative;
+        justify-content: space-evenly;
+        align-items: center;
+        height: calc(100vh - 70px);
+    }
+
+    .left, .right {
+        /* size */
+        width: 30%;
+        aspect-ratio: 1 / 1;
+
+        /* alignment */
+        text-align: center;
+        justify-content: center;
+        align-items: center;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+
+        /* appearance */
+        border-radius: 12px;
+        gap: 1.5rem;
+
+        transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+    }
+
+    .left:hover, .right:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+        border-color: var(--accent-dim);
+    }
+
+    .name { margin: 0 0 0.5rem; }
+    .info { margin-bottom: 2rem; }
+
+    .socials {
+        display: flex;
+        gap: 1.25rem;
+        justify-content: center;
+    }
+    .socials :global(svg) { width: 22px; height: 22px }
+    .socials a {
+        color: var(--text-muted);
+        display: flex;
+        transition: color 0.2s;
+        fill: currentColor;
+    }
+    .socials a:hover {
+        color: var(--text);
+    }
+
+    .divider {
+        width: 65%;
+        border: none;
+        border-top: 2px solid var(--border);
+        margin: 2rem 0;
+    }
+
+    .decor {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 50px;
+        pointer-events: none;
+    }
+    .decor hr {
+        width: 125px;
+        height: 5px;
+        border: none;
+        border-radius: 5px;
+        margin: 0;
+        background: var(--border);
+        box-shadow: 0 4px 5px rgba(0,0,0,0.6);
+
+    }
+    .decor .left-line { margin-right: 70px; }
+    .decor .right-line { margin-left: 70px; }
+
+    ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+</style>
