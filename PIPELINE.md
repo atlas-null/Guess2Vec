@@ -1,4 +1,3 @@
-[PIPELINE.md](https://github.com/user-attachments/files/36620744/PIPELINE.md)
 # Pipeline Guide: From Wikipedia to a Playable Game
 
 This guide walks through every stage of the project in order: the Python data pipeline (run locally) through to the static website on GitHub Pages. Each step lists its **goal**, **inputs**, **outputs**, **key settings** and a **check** to confirm it worked before you move on.
@@ -23,8 +22,8 @@ This guide walks through every stage of the project in order: the Python data pi
 | 9 | Project to 3D | umap-learn | x, y, z per bound word |
 | 10 | Check projection quality | scikit-learn | Trustworthiness / neighbor-overlap scores |
 | 11 | Generate puzzle pairs | Python | `data/puzzles/pairs.json` |
-| 12 | Export for the web | Python | Files in `web/public/data/` |
-| 13 | Build the website | Vite + Three.js | Playable local site |
+| 12 | Export for the web | Python | Files in `static/data/` |
+| 13 | Build the website | SvelteKit + Three.js | Playable local site |
 | 14 | Deploy | GitHub Actions + Pages | Live site |
 
 Planned script layout, one script per stage so any stage can be rerun alone:
@@ -83,7 +82,7 @@ training/
    training/data/puzzles/
    training/models/
    ```
-5. Confirm `.gitignore` includes `training/data/`, `training/models/`, `.venv/`, `node_modules/` and `web/dist/`.
+5. Confirm `.gitignore` includes `training/data/`, `training/models/`, `.venv/`, `node_modules/` and `build/`. The last two are already there; add the first three when `training/` is created.
 
 **Check:** `python -c "import gensim, spacy, sklearn, umap, datasets"` runs with no errors.
 
@@ -343,7 +342,7 @@ Rerun Steps 4–5 after each change and compare reports.
 
 **Goal:** Write compact files the browser loads at startup.
 
-**Files (in `web/public/data/`):**
+**Files (in `static/data/`):**
 
 | File | Contents | Size tips |
 |---|---|---|
@@ -363,22 +362,23 @@ Rerun Steps 4–5 after each change and compare reports.
 
 ---
 
-## Step 13: Build the website (Vite + Three.js)
+## Step 13: Build the website (SvelteKit + Three.js)
 
 **Goal:** An interactive 3D game that runs entirely in the browser.
 
-### 13a. Create the project
+### 13a. Project setup
+
+The SvelteKit project already exists at the repository root, with `three` installed. To run it:
 
 ```bash
-npm create vite@latest web -- --template vanilla   # or vanilla-ts for TypeScript
-cd web
 npm install
-npm install three
 npm run dev
 ```
 
+Pages live in `src/routes/`, and files the browser downloads as-is go in `static/`. Three.js code needs the browser, so create the renderer inside `onMount` (it doesn't run during prerendering) and dispose of it in the cleanup function `onMount` returns.
+
 ### 13b. Load data
-- On startup, fetch everything in `public/data/`.
+- On startup, fetch everything in `static/data/`. Build each URL with `asset('/data/meta.json')` from `$app/paths`, so it includes the GitHub Pages base path.
 - Decode `vectors.bin` into a typed array using the scale factors in `meta.json`.
 - Build a lookup from word → index for fast guess checking.
 - Show a loading indicator while files download.
@@ -406,7 +406,11 @@ npm run dev
 6. Allow a set number of guesses, show the best possible answers at the end and offer a new round.
 
 ### 13e. Configure for GitHub Pages
-In `vite.config.js`, set `base` to the repository name, e.g. `/word-vector-game/`, so asset paths work on `username.github.io/word-vector-game/`.
+This is already set up:
+- `@sveltejs/adapter-static` prerenders every page to plain HTML in `build/` (`export const prerender = true` in `src/routes/+layout.ts`).
+- `vite.config.ts` reads the base path (e.g. `/Guess2Vec`) from the `BASE_PATH` environment variable, which the deploy workflow sets. Local builds leave it unset.
+- Links use `resolve(...)` and data files use `asset(...)` from `$app/paths`, so both work under the base path.
+- `static/.nojekyll` stops GitHub Pages from hiding the `_app/` folder.
 
 **Check:** `npm run build` then `npm run preview` serves the production build locally, and everything loads with no console errors.
 
@@ -417,11 +421,11 @@ In `vite.config.js`, set `base` to the repository name, e.g. `/word-vector-game/
 **Goal:** Every push to `main` rebuilds and publishes the site automatically.
 
 1. In the repo on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-2. Add a workflow file at `.github/workflows/deploy.yml` that:
-   - runs on push to `main`
+2. The workflow file `.github/workflows/deploy.yml` is already in the repo. It:
+   - runs on push to `main` (or manually from the **Actions** tab)
    - sets up Node (LTS)
-   - runs `npm ci` and `npm run build` inside `web/`
-   - uploads `web/dist` with `actions/upload-pages-artifact`
+   - runs `npm ci` and `npm run build` at the repository root, with `BASE_PATH=/<repo-name>`
+   - uploads `build/` with `actions/upload-pages-artifact`
    - deploys with `actions/deploy-pages`
 3. Push to `main` and watch the run in the **Actions** tab.
 
