@@ -41,15 +41,13 @@
     nav a {
         padding: 0.4rem 0.8rem;
         border: 1px solid transparent;
-        transition: border-color 0.2s, color 0.2s;
-        border-radius: 6px;
+        transition: color 0.4s;
         color: var(--text-muted);
         text-decoration: none;
     }
 
     a:hover {
-        border-color: var(--accent-hover);
-        color: var(--text);
+        color: var(--accent-text);
     }
 
     .logo {
