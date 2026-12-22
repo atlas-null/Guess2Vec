@@ -2,7 +2,7 @@
 
 A browser game built on word embeddings. We train a small word2vec model on Wikipedia, reduce the word vectors to 3D and plot them in an interactive scene. Each round, the game picks two related words from the same cluster as "bounds". The player guesses a word that falls between them, and the guess is scored on its meaning.
 
-> **Status:** Early development. The website (SvelteKit) is set up and deploys to GitHub Pages. The Python data pipeline in `training/` is planned and will be added as the project progresses.
+> **Status:** Early development. The website (SvelteKit) is set up and deploys to GitHub Pages. The local Python environment and offline smoke check are ready. The numbered scripts in `training/` are placeholders.
 
 ---
 
@@ -12,7 +12,7 @@ A browser game built on word embeddings. We train a small word2vec model on Wiki
 Wikipedia articles
       │
       ▼
- spaCy (tokenize + keep nouns)
+ spaCy (lemmatize sentences + count nouns)
       │
       ▼
  gensim word2vec (~300 dimensions)
@@ -64,16 +64,16 @@ There is **no backend**. Python runs only on developer machines to build the dat
 Install these on your system first:
 
 - **Git**: https://git-scm.com/downloads
-- **Python 3.10 or newer**: https://www.python.org/downloads/
+- **Python 3.11 for training**: https://www.python.org/downloads/
 - **Node.js (LTS) and npm**: https://nodejs.org/ (npm comes with Node)
-- **Disk space:** a few GB free for Wikipedia data and model files (these are git-ignored and never committed)
+- **Disk space:** 40 GB project budget for local training, including the environment and working files
 - **Optional:** VS Code or another editor, with the Python and Svelte extensions
 
 Check your versions:
 
 ```bash
 git --version
-python --version     # or python3 --version
+python3.11 --version
 node --version
 npm --version
 ```
@@ -91,30 +91,21 @@ cd <repo-name>
 
 ### 2. Python environment (data pipeline)
 
+From the repository root on Linux (tested with CPython 3.11.16), run
+
 ```bash
 cd training
-python -m venv .venv
-
-# Activate it
-# macOS / Linux:
+python3.11 -m venv .venv
 source .venv/bin/activate
-# Windows (PowerShell):
-.venv\Scripts\Activate.ps1
-
-pip install -r requirements.txt
-python -m spacy download en_core_web_sm
+python -m pip install --no-cache-dir -r requirements.txt
+python -m pip check
+python check_environment.py
+cd ..
 ```
 
-The planned `requirements.txt` contains:
+The pinned requirements include spaCy's English model. Installation needs access to PyPI and GitHub. The check runs offline on two example sentences. It downloads no Wikipedia data. For later sessions, activate with `source training/.venv/bin/activate` from the repository root.
 
-```
-datasets
-spacy
-gensim
-scikit-learn
-umap-learn
-numpy
-```
+See [the pipeline guide](PIPELINE.md) for the shared Wikipedia archive, storage estimates and pilot plan. Frontend development can skip Python setup.
 
 ### 3. Frontend (website)
 
@@ -147,9 +138,9 @@ npm run preview   # serve the production build locally
 │   └── global.css       # Global styles and color variables
 ├── static/              # Files served as-is (images, robots.txt, .nojekyll)
 │   └── data/            # Exported game data (bounds, vectors) will live here
-├── training/            # Python data pipeline (planned; runs locally only)
+├── training/            # Python data pipeline (local only)
 │   ├── requirements.txt
-│   ├── data/            # Raw Wikipedia data (git-ignored)
+│   ├── data/            # Wikipedia archives and metadata (git-ignored)
 │   └── models/          # Trained word2vec models (git-ignored)
 ├── archive/             # Saved experiments that are not built or served
 ├── .github/workflows/   # GitHub Actions deploy workflow
@@ -158,13 +149,13 @@ npm run preview   # serve the production build locally
 └── README.md
 ```
 
-**Do not commit** raw Wikipedia data, trained models or virtual environments. They are large and can be regenerated. `.gitignore` already covers `node_modules/` and the `build/` output. Add `training/data/`, `training/models/` and `.venv/` when the `training/` folder is created.
+**Do not commit** raw Wikipedia data, trained models or virtual environments. Git ignores `training/data/`, `training/models/` and `training/.venv/`.
 
 ---
 
 ## Development plan
 
-1. **Corpus:** download a manageable subset of English Wikipedia and clean the text.
+1. **Corpus:** share a single English Wikipedia snapshot across independent agriculture and general models.
 2. **Preprocessing:** tokenize with spaCy and keep track of nouns and their frequencies.
 3. **Training:** train word2vec with gensim at about 300 dimensions. Check quality by looking at nearest neighbors for sample words.
 4. **Vocabulary:** choose the bound-word list (common nouns) and the larger guess vocabulary.

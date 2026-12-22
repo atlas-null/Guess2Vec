@@ -2,7 +2,7 @@
 
 This guide walks through every stage of the project in order: the Python data pipeline (run locally) through to the static website on GitHub Pages. Each step lists its **goal**, **inputs**, **outputs**, **key settings** and a **check** to confirm it worked before you move on.
 
-> See `README.md` for prerequisites (Git, Python 3.10+, Node.js LTS).
+> See `README.md` for prerequisites (Git, Python 3.11, Node.js LTS).
 
 ---
 
@@ -11,10 +11,10 @@ This guide walks through every stage of the project in order: the Python data pi
 | # | Step | Tool | Output |
 |---|---|---|---|
 | 0 | Environment setup | venv, pip, npm | Working Python and Node environments |
-| 1 | Get a Wikipedia subset | Hugging Face `datasets` | `data/raw/articles.jsonl` |
-| 2 | Clean and filter articles | Python | `data/clean/articles.jsonl` |
-| 3 | Tokenize, tag and lemmatize | spaCy | `data/tokens/sentences.txt`, `data/tokens/pos_counts.json` |
-| 4 | Train word2vec | gensim | `models/w2v.model`, `models/w2v.kv` |
+| 1 | Acquire English Wikipedia | Hugging Face Hub, MediaWiki API | Shared original Parquet files and article IDs |
+| 2 | Clean and filter articles | Python | In-memory batches and exclusion counts |
+| 3 | Tokenize, tag and lemmatize | spaCy, PyArrow | Shared compressed Parquet and per-corpus POS counts |
+| 4 | Train word2vec | gensim | `models/<corpus>/<run-id>/w2v.model` |
 | 5 | Evaluate vectors | gensim | Nearest-neighbor report |
 | 6 | Build vocabularies | Python (+ optional NLTK WordNet) | `data/vocab/bounds.txt`, `data/vocab/guesses.txt` |
 | 7 | Reduce dimensions | scikit-learn PCA | ~50-dimension vectors |
@@ -26,7 +26,7 @@ This guide walks through every stage of the project in order: the Python data pi
 | 13 | Build the website | SvelteKit + Three.js | Playable local site |
 | 14 | Deploy | GitHub Actions + Pages | Live site |
 
-Planned script layout, one script per stage so any stage can be rerun alone:
+The numbered scripts are placeholders. Steps 1 onward describe planned behavior. Cleaning and tokenization share a streaming pass.
 
 ```
 training/
@@ -48,69 +48,19 @@ training/
 
 ## Step 0: Environment setup
 
-**Goal:** Every collaborator has the same Python and Node environments.
+Follow the [README setup instructions](README.md#2-python-environment-data-pipeline). All training paths below are relative to `training/`. The environment uses CPython 3.11 and the exact versions in `requirements.txt`, including the English spaCy model. Run `python -m pip check` and `python check_environment.py` after installation or dependency changes. The offline check imports UMAP and the acquisition libraries, processes two sentences, round-trips compressed Parquet in memory, trains a tiny Word2Vec model and runs PCA.
 
-1. Clone the repo and enter it.
-2. Create and activate a Python virtual environment inside `training/`:
-   ```bash
-   cd training
-   python -m venv .venv
-   source .venv/bin/activate        # macOS / Linux
-   .venv\Scripts\Activate.ps1       # Windows PowerShell
-   ```
-3. Install Python dependencies and the spaCy English model:
-   ```bash
-   pip install -r requirements.txt
-   python -m spacy download en_core_web_sm
-   ```
-   `requirements.txt`:
-   ```
-   datasets
-   spacy
-   gensim
-   scikit-learn
-   umap-learn
-   numpy
-   nltk          # optional: WordNet check in Step 6
-   ```
-4. Create the data folders (all git-ignored):
-   ```
-   training/data/raw/
-   training/data/clean/
-   training/data/tokens/
-   training/data/vocab/
-   training/data/puzzles/
-   training/models/
-   ```
-5. Confirm `.gitignore` includes `training/data/`, `training/models/`, `.venv/`, `node_modules/` and `build/`. The last two are already there; add the first three when `training/` is created.
+## Step 1: Acquire one shared English Wikipedia snapshot
 
-**Check:** `python -c "import gensim, spacy, sklearn, umap, datasets"` runs with no errors.
+Use [wikimedia/wikipedia, 20231101.en](https://huggingface.co/datasets/wikimedia/wikipedia/tree/main/20231101.en). Pin the repository revision before acquisition. Record the revision, source URLs, attribution, license, checksums and selection settings in `data/wikipedia/metadata/`.
 
----
+1. Start with a 1,000-article smoke test and a representative 50,000-article general pilot across shards. Measure bytes per article, throughput and peak disk usage before scaling up.
+2. After review, download the 41 original Parquet shards once into `data/wikipedia/original/`. Resume interrupted transfers and avoid a second full dataset cache.
+3. Discover agriculture IDs through the MediaWiki category API starting at `Category:Agriculture`. Review subcategories and relevant links, follow pagination, deduplicate IDs and record missing snapshot matches.
+4. Sample general articles across shards using a stable seeded hash of article ID. Include agriculture naturally. Start with 300,000–1,000,000 general articles after the pilot and expand based on evaluation.
+5. Store selection IDs, provenance and counts under `data/<corpus>/` for `agriculture` and `general`. Train each model independently.
 
-## Step 1: Get a Wikipedia subset
-
-**Goal:** Download a manageable, representative sample of English Wikipedia.
-
-**Source:** https://huggingface.co/datasets/wikimedia/wikipedia. Pick the newest English config from the dataset page (named by dump date + `.en`). For a quick first run, use the Simple English config (`.simple`).
-
-**Process:**
-1. Load the dataset in **streaming mode**, so the full dataset is never downloaded.
-2. **Shuffle** with a fixed seed and a shuffle buffer (e.g. 10,000), so the sample covers many topics.
-3. **Take** the first N articles after shuffling.
-4. Write each article (`id`, `title`, `text`) as one JSON object per line.
-
-**Key settings (`config.py`):**
-
-| Setting | First run | Real run |
-|---|---|---|
-| Config | Simple English | Regular English |
-| Number of articles | 50,000–100,000 | 300,000–1,000,000 |
-| Shuffle seed | fixed (e.g. 42) | same |
-
-**Output:** `data/raw/articles.jsonl`
-
-**Check:** The line count matches N, and a handful of random lines look like real article text.
+**Storage target** is 40 GB total, including the environment, models, metadata and temporary files. Allow 11.63 GB for the source and provisionally 4–7 GB for compressed tokens. Measure the actual cost including noun tags during the pilot. Stop before exceeding the budget. Keep only original and tokenized article archives. Stream raw and cleaned records in batches.
 
 ---
 
@@ -128,7 +78,7 @@ Then normalize the text that remains:
 - Collapse repeated whitespace and blank lines.
 - Optionally drop trailing sections such as "See also", "References" and "External links" if they are present.
 
-**Output:** `data/clean/articles.jsonl`
+**Output** goes directly to step 3 in memory. Record exclusions by reason.
 
 **Check:** Log how many articles were kept vs. dropped for each reason. Expect to drop a noticeable share, but not most of them.
 
@@ -147,15 +97,15 @@ Then normalize the text that remains:
    - Skip punctuation, numbers, whitespace and tokens with no letters.
    - Use the **lowercased lemma** (`cats` → `cat`).
    - If its tag is `PROPN` (proper noun: names, places, brands), **replace it** with a placeholder token such as `<propn>`. This keeps the sentence shape without filling the vocabulary with names.
-4. Write **one sentence per line**, tokens separated by spaces.
+4. Group tokens by sentence within each article.
 5. While processing, keep counts per lemma: total occurrences and how many times it was tagged `NOUN`.
 
 **Outputs:**
-- `data/tokens/sentences.txt`: training corpus, one sentence per line.
-- `data/tokens/pos_counts.json`: `{ "guitar": {"total": 1520, "noun": 1498}, ... }`
+- Write Zstandard-compressed Parquet shards under `data/wikipedia/tokenized/` keyed by article ID. Retain sentence boundaries and a noun flag per token so each selection can regenerate counts. Record preprocessing settings and model versions.
+- `data/<corpus>/tokens/pos_counts.json`: `{ "guitar": {"total": 1520, "noun": 1498}, ... }`
 
 **Check:**
-- Open `sentences.txt` and read a few lines. They should be readable, lowercased, lemmatized sentences with `<propn>` where names were.
+- Inspect several decoded sentences. They should be readable, lowercased, lemmatized sentences with `<propn>` where names were.
 - In `pos_counts.json`, `guitar` should be mostly `noun`, and `run` mixed.
 
 > **Time warning:** this is the slowest step. Test on 1,000 articles first and time it, then estimate the full run.
@@ -167,9 +117,9 @@ Then normalize the text that remains:
 **Goal:** Learn a vector for every word that appears often enough.
 
 **Process:**
-1. Stream `sentences.txt` line by line with gensim's `LineSentence`, so the whole file is never held in memory.
+1. Use a restartable iterable that scans tokenized Parquet batches for selected article IDs and yields one list of words per sentence on each pass.
 2. Train a `Word2Vec` model.
-3. Save both the **full model** (lets you continue training later) and the **KeyedVectors** (smaller, vectors only).
+3. Save the full model and its sidecars under `models/<corpus>/<run-id>/`. Generate separate KeyedVectors only when needed.
 
 **Recommended starting settings:**
 
@@ -185,7 +135,7 @@ Then normalize the text that remains:
 | `workers` | number of CPU cores | Speed |
 | `seed` | fixed | Reproducibility (use `workers=1` for fully identical runs) |
 
-**Outputs:** `models/w2v.model`, `models/w2v.kv`
+**Outputs:** `models/<corpus>/<run-id>/w2v.model`
 
 **Check:** The vocabulary size is printed and is in a sensible range (tens of thousands to a few hundred thousand words).
 

@@ -22,3 +22,9 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Local training artifacts
+/training/data/
+/training/models/
+/training/.venv/
+__pycache__/
