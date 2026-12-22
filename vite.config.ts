@@ -1,6 +1,11 @@
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
+
+// GitHub Pages serves this project from https://<user>.github.io/Guess2Vec/, so production builds
+// for Pages need that sub-path. The deploy workflow sets BASE_PATH=/Guess2Vec; local dev, builds and
+// previews leave it unset and run from the root.
+const base = process.env.BASE_PATH ?? '';
 
 export default defineConfig({
 	plugins: [
@@ -11,10 +16,17 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			// adapter-auto only supports some environments, see https://svelte.dev/docs/kit/adapter-auto for a list.
-			// If your environment is not supported, or you settled on a specific environment, switch out the adapter.
-			// See https://svelte.dev/docs/kit/adapters for more information about adapters.
-			adapter: adapter()
+			// Static site output for GitHub Pages: every page is prerendered to HTML in build/.
+			adapter: adapter({
+				pages: 'build',
+				assets: 'build',
+				// served by GitHub Pages for unknown URLs; boots the app so its error page renders
+				fallback: '404.html'
+			}),
+
+			paths: {
+				base: base as '' | `/${string}`
+			}
 		})
 	]
 });
