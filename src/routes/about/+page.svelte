@@ -63,7 +63,7 @@
     font-weight: normal;
     text-transform: uppercase;
     letter-spacing: 0.15em;
-    color: var(--text-dim);
+    color: var(--accent-text);
     margin: 0 0 0.5rem;
   }
 
@@ -86,7 +86,6 @@
   }
 
   .divider {
-      width: 100%;
       border: none;
       border-top: 2px solid var(--border);
       margin: 2rem 0;

@@ -79,15 +79,13 @@
 
         /* appearance */
         border-radius: 12px;
-        gap: 1.5rem;
 
-        transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s;
+        transition: transform 0.25s, box-shadow 0.25s;
     }
 
     .left:hover, .right:hover {
         transform: translateY(-2px);
         box-shadow: 0 8px 25px rgba(0,0,0,0.4);
-        border-color: var(--accent-dim);
     }
 
     .name { margin: 0 0 0.5rem; }
@@ -106,7 +104,7 @@
         fill: currentColor;
     }
     .socials a:hover {
-        color: var(--text);
+        color: var(--accent-text);
     }
 
     .divider {

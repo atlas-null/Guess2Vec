@@ -1,21 +1,65 @@
+/*
+  SAVED: alternate palettes. To try one, copy its values over the matching variables
+  in :root below.
+
+  Palette 1 (graphite / brick ember / racing red / alabaster / snow):
+    --bg: #393939;  --surface: #434343;  --surface-2: #4d4d4d;  --border: #575656;
+    --text: #e0dcdc;  --text-body: #cfcccc;  --text-muted: #b6b3b3;  --text-dim: #aba8a8;
+    --accent: #ca0101;  --accent-hover: #e30613;  --accent-dim: #821d1d;  --accent-text: #f28d93;
+    --text-on-accent: #fffbfb;
+
+  Palette 2 (shadow grey / mahogany / brick ember / pale slate / platinum):
+    --bg: #2a2522;  --surface: #342f2d;  --surface-2: #3e3a38;  --border: #484443;
+    --text: #ced2dc;  --text-body: #bec1c9;  --text-muted: #9d9ea4;  --text-dim: #909095;
+    --accent: #a90015;  --accent-hover: #c30011;  --accent-dim: #6a121c;  --accent-text: #d86e7a;
+    --text-on-accent: #f2f5fa;
+
+  Palette 3 (coffee bean / dark garnet / black cherry / dim grey / dim grey 2):
+    --bg: #1c1515;  --surface: #262020;  --surface-2: #312b2b;  --border: #615f5f;
+    --text: #d8d7d7;  --text-body: #c9c9c9;  --text-muted: #adacac;  --text-dim: #9f9e9e;
+    --accent: #700c0c;  --accent-hover: #9a1414;  --accent-dim: #5a0303;  --accent-text: #bf9292;
+    --text-on-accent: #d8d7d7;
+*/
+
+/* Neutral dark grays for backgrounds and text; dark reds only as accents. */
 :root{
-    --bg: #1f1e1d;
-    --surface: #2a2927;
-    --surface-2: #353431;
-    --border: #3e3d39;
+    /* backgrounds and lines: dark grays, darkest to lightest */
+    --bg: #1f1e1d;          /* page background */
+    --surface: #2a2927;     /* raised areas (cards, panels) */
+    --surface-2: #353431;   /* raised areas on top of --surface */
+    --border: #3e3d39;      /* dividers, outlines, decorative lines */
 
-    --text: #ece9e2;
-    --text-muted: #a3a09a;
+    /* text: warm grays, brightest to dimmest (all at least 4.5:1 on --bg) */
+    --text: #dcd8d0;        /* headings, nav logo */
+    --text-body: #cfccc5;   /* paragraphs */
+    --text-muted: #a3a09a;  /* secondary text, nav links */
+    --text-dim: #8a8781;    /* faint text */
 
-    --accent: #9b2c2c;
-    --accent-hover: #b33a3a;
-    --accent-dim: #5c1f1f;
+    /* accents: dark reds. Too dark for text on gray, so use them for lines,
+       outlines, fills and highlights. */
+    --accent: #8e1b22;
+    --accent-hover: #b0242c;
+    --accent-dim: #5a1217;
+    /* the one red that is light enough for text on --bg (5.0:1) */
+    --accent-text: #e0676b;
+    --text-on-accent: #dcd8d0; /* text on --accent fills (6.3:1) */
 }
 
 body {
     margin: 0;
     background: var(--bg);
     color: var(--text-muted);
-    list-style: none;
     font-family: 'Fira Code Variable', monospace;
+}
+
+/* highlighted text */
+::selection {
+    background: var(--accent);
+    color: var(--text-on-accent);
+}
+
+/* keyboard focus ring on links and controls */
+:focus-visible {
+    outline: 2px solid var(--accent-hover);
+    outline-offset: 2px;
 }
