@@ -2,7 +2,7 @@
 
 A browser game built on word embeddings. We train a small word2vec model on Wikipedia, reduce the word vectors to 3D and plot them in an interactive scene. Each round, the game picks two related words from the same cluster as "bounds". The player guesses a word that falls between them, and the guess is scored on its meaning.
 
-> **Status:** Early development. The website (SvelteKit) is set up and deploys to GitHub Pages. The local Python environment and offline smoke check are ready. The numbered scripts in `training/` are placeholders.
+> **Status:** Early development. The website (SvelteKit) is set up and deploys to GitHub Pages. The local Python environment and offline smoke check are ready. The [training guide](training/README.md) covers downloading, tokenizing selected articles and training Word2Vec.
 
 ---
 

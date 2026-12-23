@@ -11,7 +11,7 @@ This guide walks through every stage of the project in order: the Python data pi
 | # | Step | Tool | Output |
 |---|---|---|---|
 | 0 | Environment setup | venv, pip, npm | Working Python and Node environments |
-| 1 | Acquire English Wikipedia | Hugging Face Hub, MediaWiki API | Shared original Parquet files and article IDs |
+| 1 | Acquire English Wikipedia | Hugging Face Hub, offline SQLite index | Shared original Parquet files and article IDs |
 | 2 | Clean and filter articles | Python | In-memory batches and exclusion counts |
 | 3 | Tokenize, tag and lemmatize | spaCy, PyArrow | Shared compressed Parquet and per-corpus POS counts |
 | 4 | Train word2vec | gensim | `models/<corpus>/<run-id>/w2v.model` |
@@ -26,7 +26,7 @@ This guide walks through every stage of the project in order: the Python data pi
 | 13 | Build the website | SvelteKit + Three.js | Playable local site |
 | 14 | Deploy | GitHub Actions + Pages | Live site |
 
-The numbered scripts are placeholders. Steps 1 onward describe planned behavior. Cleaning and tokenization share a streaming pass.
+Scripts 01–04 support downloading, preprocessing and training from an explicit ID list. See the [training guide](training/README.md) for commands. Agriculture selection runs offline. Steps 5 onward are planned. Cleaning and tokenization share a streaming pass.
 
 ```
 training/
@@ -56,7 +56,7 @@ Use [wikimedia/wikipedia, 20231101.en](https://huggingface.co/datasets/wikimedia
 
 1. Start with a 1,000-article smoke test and a representative 50,000-article general pilot across shards. Measure bytes per article, throughput and peak disk usage before scaling up.
 2. After review, download the 41 original Parquet shards once into `data/wikipedia/original/`. Resume interrupted transfers and avoid a second full dataset cache.
-3. Discover agriculture IDs through the MediaWiki category API starting at `Category:Agriculture`. Review subcategories and relevant links, follow pagination, deduplicate IDs and record missing snapshot matches.
+3. Build the local title index with `offline_index.py`. Run `expand.py 0` for 100 agricultural seeds and review the proposal before advancing. See [offline expansion](training/README.md#offline-agriculture-expansion).
 4. Sample general articles across shards using a stable seeded hash of article ID. Include agriculture naturally. Start with 300,000–1,000,000 general articles after the pilot and expand based on evaluation.
 5. Store selection IDs, provenance and counts under `data/<corpus>/` for `agriculture` and `general`. Train each model independently.
 
@@ -96,16 +96,16 @@ Then normalize the text that remains:
 3. For each token:
    - Skip punctuation, numbers, whitespace and tokens with no letters.
    - Use the **lowercased lemma** (`cats` → `cat`).
-   - If its tag is `PROPN` (proper noun: names, places, brands), **replace it** with a placeholder token such as `<propn>`. This keeps the sentence shape without filling the vocabulary with names.
+   - If its tag is `PROPN` (proper noun: names, places, brands), retain the lemma and tag until we decide how to handle names.
 4. Group tokens by sentence within each article.
 5. While processing, keep counts per lemma: total occurrences and how many times it was tagged `NOUN`.
 
 **Outputs:**
-- Write Zstandard-compressed Parquet shards under `data/wikipedia/tokenized/` keyed by article ID. Retain sentence boundaries and a noun flag per token so each selection can regenerate counts. Record preprocessing settings and model versions.
-- `data/<corpus>/tokens/pos_counts.json`: `{ "guitar": {"total": 1520, "noun": 1498}, ... }`
+- Write Zstandard-compressed Parquet shards under `data/wikipedia/tokenized/` keyed by article ID. Retain sentence boundaries and the POS tag per token so each selection can regenerate counts. Record preprocessing settings and model versions.
+- `data/<corpus>/tokens/<selection>/pos_counts.json`: `{ "guitar": {"total": 1520, "noun": 1498}, ... }`
 
 **Check:**
-- Inspect several decoded sentences. They should be readable, lowercased, lemmatized sentences with `<propn>` where names were.
+- Inspect several decoded sentences. They should be readable, lowercased, lemmatized sentences with names preserved.
 - In `pos_counts.json`, `guitar` should be mostly `noun`, and `run` mixed.
 
 > **Time warning:** this is the slowest step. Test on 1,000 articles first and time it, then estimate the full run.
@@ -125,15 +125,15 @@ Then normalize the text that remains:
 
 | Setting | Value | Why |
 |---|---|---|
-| `vector_size` | 300 | Standard size, rich enough for good neighbors |
+| `vector_size` | 150 | Pilot baseline |
 | `window` | 5 | Words on each side used as context |
-| `min_count` | 5–10 | Ignore rare words with unreliable vectors |
+| `min_count` | 5 | Ignore rare words with unreliable vectors |
 | `sg` | 1 (skip-gram) | Better for less frequent words and smaller corpora |
-| `negative` | 5–10 | Negative sampling, standard |
-| `sample` | 1e-4 to 1e-5 | Downsamples very common words like "the" |
-| `epochs` | 5–10 | More passes help smaller corpora |
-| `workers` | number of CPU cores | Speed |
-| `seed` | fixed | Reproducibility (use `workers=1` for fully identical runs) |
+| `negative` | 5 | Negative sampling, standard |
+| `sample` | 1e-4 | Downsamples very common words like "the" |
+| `epochs` | 10 | More passes help smaller corpora |
+| `workers` | 4 | Parallel training |
+| `seed` | 42 | Use one worker and a fixed Python hash seed for more repeatable runs |
 
 **Outputs:** `models/<corpus>/<run-id>/w2v.model`
 

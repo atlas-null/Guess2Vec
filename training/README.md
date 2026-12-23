@@ -1,10 +1,40 @@
 # Guess2Vec training notes
 
-**Current stage — choosing the training articles.** We downloaded and verified English Wikipedia, built the cleaner and measured tokenization speed. We have yet to select the training articles, save a tokenized corpus or train either game model.
+**Current stage — generation four.** The phrase-aware agriculture model trained on 1,000 articles and learned 17,833 embeddings, including 4,015 phrases. See [offline expansion](#offline-agriculture-expansion).
 
-We want to answer a question about gameplay. When the clues are agricultural terms, does a small model trained on agriculture suggest better guesses than a larger model trained across many subjects? We'll train two independent Word2Vec models and compare them on the same examples.
+**For the frontend developer and Claude** — start with the [puzzle handoff](CLAUDE_PUZZLES.md). The training side supplies full embeddings and provenance. The frontend developer decides which clues, single words, phrases, scores and visualizations make a good game. The [pipeline guide](../PIPELINE.md) outlines the proposed export format.
 
-This page records what we've tried and what we plan to do next. The [pipeline guide](../PIPELINE.md) covers the longer path from Wikipedia to playable puzzles.
+Only agriculture has been trained. The general model is a future comparison. Generation 0's two models were a word-only baseline and a phrase-aware agriculture model trained on the same seeds. Generations 1–4 use the phrase-aware variant.
+
+## Current handoff
+
+The local handoff ZIP is `training/models/agriculture/pos-gen004-handoff.zip` from the repository root. Share it separately because Git ignores models, data and virtual environments. It contains the model, recorded settings, phrase spellings, POS counts, source IDs, pinned dependencies, this generation's puzzle guide and a runnable `preview.py`. The original model ZIP remains available as `pos-gen004-phrases.zip`.
+
+## Measured generation history
+
+Each row represents a fresh Skip-gram run on the cumulative agriculture set. Word counts precede phrase merging. Phrase vectors are included in the total vector count. Training time covers ten Word2Vec passes only.
+
+| Generation | Articles | Retained words | Sentences | Vectors | Phrase vectors | Training |
+|---|---:|---:|---:|---:|---:|---:|
+| 0 | 100 | 318,325 | 14,808 | 5,357 | 510 | 9.6 s |
+| 1 | 200 | 544,922 | 25,321 | 7,651 | 979 | 18.6 s |
+| 2 | 400 | 937,452 | 43,686 | 10,830 | 1,859 | 30.7 s |
+| 3 | 700 | 1,421,099 | 65,551 | 14,427 | 2,934 | 47.0 s |
+| 4 | 1,000 | 1,897,000 | 87,228 | 17,833 | 4,015 | 61.8 s |
+
+Generation 4 reused 700 tokenized articles, added 300 and trained on 1,825,398 tokens per epoch after merging phrases. Of 5,083 detected phrases, 4,015 earned embeddings. The full run took 301.4 seconds, including 100.5 seconds to read candidate articles and index seed text, 31.4 seconds for sense comparison and 34.9 seconds for ranking. The earlier reranking of Generation 3 took a separate 172 seconds.
+
+### Generation 5 is pending
+
+Doubling the expanded-title budget from 3,000 to 6,000 raised Generation 3's eligible additions from 196 to 315. This filled all 300 places for Generation 4. The same strategy now leaves a shortfall.
+
+| Discovery source | Generation 5 candidates checked | Eligible |
+|---|---:|---:|
+| Exact titles | 7,734 | 52 |
+| Expanded titles | 6,000 | 78 |
+| Total | 13,734 | 130 |
+
+The proposal would produce **1,130 articles**, 370 short of the 1,500 target. Review `data/agriculture/generations/pos-gen004/ranking.csv` and `proposed.json` before advancing. One experiment to consider is using unseen IDs from the category cache as additional candidates under the existing relevance checks. Today the cache only affects ranking. No Generation 5 model has been trained.
 
 ## What works today
 
@@ -13,14 +43,15 @@ This page records what we've tried and what we plan to do next. The [pipeline gu
 | [Environment check](check_environment.py) | Tests the pinned Python environment offline, including a tiny Word2Vec example. |
 | [Downloader](01_download.py) | Checks space, resumes partial downloads and verifies file hashes, columns and article counts. |
 | [Cleaner](02_clean.py) | Cleans prose and offers optional article filters with exclusion counts. |
-| [Tokenizer](03_tokenize.py) | Samples the archive, processes articles in memory and reports timing. |
-| Scripts 04–09 | Placeholders for training, evaluation, vocabulary selection, projection, puzzles and export. |
+| [Tokenizer](03_tokenize.py) | Benchmarks in memory or saves selected articles in resumable Parquet batches. |
+| [Trainer](04_train.py) | Trains a fresh Skip-gram model from a completed selection. |
+| Scripts 05–09 | Placeholders for evaluation, vocabulary selection, projection, puzzles and export. |
 
 ### What we downloaded
 
 We keep one local copy of the [November 2023 English Wikipedia snapshot](https://huggingface.co/datasets/wikimedia/wikipedia/tree/b04c8d1ceb2f5cd4588862100d08de323dccfbaa/20231101.en). Its 41 compressed Parquet files contain **6,407,814 articles in 11.63 GB**. Each record has an ID, title, URL and article text. The local manifest at `data/wikipedia/metadata/snapshot.json` records the revision, checksums and attribution.
 
-We downloaded the whole snapshot so we can change our selections offline. **We plan to process only selected articles.** The project budget is 40 GB, including Python, the archive, processed data, models and temporary files.
+Some articles, including the main Wheat and Soil pages, are absent from this extract. Their words still occur in other articles. The text lacks internal link targets, so discovery uses titles and context. We downloaded the whole snapshot so we can change our selections offline. **We plan to process only selected articles.** The project budget is 40 GB, including Python, the archive, processed data, models and temporary files.
 
 ### How an article becomes training data
 
@@ -56,7 +87,7 @@ The initial benchmark used an Intel Core i5-10310U with four cores and eight log
 | 4 | 29,801 | 24.3 s | 29.7 s |
 | 8 | 33,959 | 21.3 s | 27.1 s |
 
-Four workers reached about 88% of the best throughput. Start with four for everyday use and try eight for unattended runs. These are short measurements from before the cleaner gained trailing-section removal. Total time includes sampling, cleaning and model loading. Writing a processed archive and training Word2Vec have yet to be measured.
+Four workers reached about 88% of the best throughput. Start with four for everyday use and try eight for unattended runs. These are short measurements from before the cleaner gained trailing-section removal. Total time includes sampling, cleaning and model loading. For measurements that include persistent storage and training, see the generation history above.
 
 ## Proposed training runs
 
@@ -71,14 +102,13 @@ Counts are cumulative targets **after cleaning**. We'll reuse processed articles
 
 Agriculture targets depend on how many relevant articles we find. We'll stop at the available set if it's smaller. We'll consider expanding the general sample to 500,000–1,000,000 only if evaluation shows a reason to do so.
 
-For the pilot, we'll start with Skip-gram, 150 dimensions, a context window of five, a minimum frequency of five and ten passes over the corpus. Record actual token counts alongside article counts because article lengths vary.
+The current configuration uses Skip-gram, 150 dimensions, a context window of five, a minimum frequency of five and ten passes over the corpus. Record actual token counts alongside article counts because article lengths vary.
 
 ## Next decisions
 
-- **Article selection.** Start with Wikipedia's Agriculture category. Review subcategories, biographies, places and companies. Deduplicate IDs and record any missing from the snapshot. Sample general articles across subjects, including agriculture.
-- **Names and rare words.** Compare keeping, replacing or dropping proper nouns. Check how frequency thresholds affect specialist vocabulary.
-- **Reusable storage.** Write compressed tokenized batches keyed by article ID. Keep separate membership lists for each model so shared articles only need processing once. Measure disk use and test restart recovery before scaling up.
-- **Evaluation.** Choose common test words and puzzle examples before tuning. Compare both models on vocabulary coverage, nearest neighbors and plausible guesses between clues.
+- Review the Generation 5 shortfall and test article discovery changes independently of scoring changes.
+- Ask the frontend developer to compare plausible guesses with actual rankings. Track phrase coverage, ambiguous keys, unexpected results and how many pairs survive review.
+- Evaluate future models against the same reviewed examples. Larger vocabularies alone do not demonstrate improved gameplay.
 
 ## Reproduce the checks
 
@@ -98,3 +128,80 @@ python 03_tokenize.py --workers 4
 ```
 
 The benchmark prints JSON. The original reports are local under `data/wikipedia/metadata/benchmark-*.json`. Git ignores the virtual environment, datasets and models. Keep future measurements in this guide with the sample size, settings and decision they informed.
+
+## Save and train a selection
+
+Run from `training/` with the environment active. For a separate manual run, supply `data/agriculture/ids.txt` containing whitespace-separated numeric Wikipedia IDs. This example trains the word-only baseline. The generation workflow below builds the phrase dictionary and enables `--phrases` automatically. IDs are deduplicated. No selection is made automatically.
+
+```bash
+python 03_tokenize.py --corpus agriculture --selection pilot --ids data/agriculture/ids.txt --workers 4
+python 04_train.py --corpus agriculture --selection pilot --run-id pilot-01
+```
+
+- The tokenizer reads source IDs before fetching matching text. It applies the cleaner with `--min-words 100`. Excluded IDs keep a reason and no tokens. Missing source IDs block completion.
+- Every 512 articles by default (100 in the generation workflow), it publishes a compressed file under `data/wikipedia/tokenized/`. Run one writer at a time. Repeat the same command after interruption. Completed batches are reused across selections with matching settings. Bump the cache format version when changing preprocessing logic.
+- Each selection gets its own request, completed manifest and lemma counts in `data/<corpus>/tokens/<selection>/`. Use a new selection name when changing IDs or preprocessing. The trainer reads the selected sentences each epoch, including proper nouns for now.
+- Models and run settings go to `models/<corpus>/<run-id>/`. Use a new run ID for every experiment. Training starts fresh. Only tokenization resumes.
+- Defaults are `--vector-size 150 --window 5 --min-count 5 --negative 5 --sample 0.0001 --epochs 10 --workers 4 --seed 42`. For more repeatable comparisons set `PYTHONHASHSEED=42` before starting Python and use `--workers 1`. Multiple workers can change update order.
+
+## Offline agriculture expansion
+
+The [100 seeds](selection/agriculture_seeds.json) cover ten subjects. Each generation trains a fresh model on the cumulative selection and proposes another batch. All article text and titles come from the pinned snapshot. An optional cached category list adds a ranking bonus. No live service is needed during selection.
+
+From `training/` with the environment active, use these commands one at a time.
+
+| Command | Effect |
+|---|---|
+| `python offline_index.py` | Build the SQLite title index once and estimate background document frequencies from 5,125 sampled articles. |
+| `python expand.py 0` | Process seeds, train both model variants and rank candidates for generation one. |
+| `python expand.py 1` | Accept the previous proposal, reuse processed articles, train the cumulative phrase model and propose the next batch. |
+
+Generations 0 through 4 have run locally. Inspect `data/agriculture/generations/pos-gen004/ranking.csv` before using `python expand.py 5`. Avoid regenerating earlier proposals once a later generation has accepted them. Remove any unwanted ID entries from `proposed.json` before starting the next round. Rerunning the previous round regenerates its proposal. Saved membership is fixed once a generation starts. The default additions are 100, 200, 300, 300 and then 500 per round. Override with `--add N` when generating a proposal. Thresholds can leave a batch short.
+
+### How a phrase earns a vector
+
+We retain sentence boundaries, surface forms, lemmas and POS tags. Discovery considers single common nouns and contiguous two- or three-word noun phrases ending in a common noun. Earlier words can be adjectives or nouns. Punctuation breaks a phrase. We require three mentions across two articles. Title matches require at least two bits of pointwise mutual information per additional word. Unmatched phrases require six mentions and five bits. These experimental cutoffs can miss rare phrases.
+
+The phrase model combines longest matches such as `crop_rotation` before Word2Vec applies its frequency cutoff. The original sentences remain available. The dictionary records observed spellings for later display. Multiword guesses are planned alongside single words. The game vocabulary and interface still need implementation.
+
+### How the next batch is chosen
+
+1. Match the observed spellings and lemmas to local page titles. Exclude existing IDs. Rank concepts by document support, domain specificity, underrepresented vocabulary and similarity to seed vectors. The semantic coefficient grows from 0.02 at 100 articles to 0.20 at 1,000.
+2. Inspect all matching senses of the top concepts (800 concepts by default for the seed round). Apply the structural cleaner, a farm vocabulary check and TF-IDF similarity to the original seeds. Score the opening separately so passing mentions carry less weight.
+3. Prefer articles that add new context and strengthen smaller subject groups. Topic labels come from the closest seed and are approximate. The review records shortlisted IDs and reasons. Deferred articles can resurface.
+4. Review the proposal for ambiguity, gaps and topic drift. Evaluate on independent examples before trusting the model to select large batches.
+
+The first trial kept 318,325 words across 14,808 sentences. Its word model learned 4,723 entries. Its phrase model learned 5,193 entries including 510 phrases from 733 detected candidates. These are coverage measurements. They do not establish which model gives better guesses.
+
+### Generation zero with separate proper nouns
+
+The active series starts at `pos-gen000`. Earlier `g000` and `gen000` runs are historical trials. The active series uses its own membership lists, model directories and version 4 token cache. Generation one reads only the active proposal. The offline title index, background frequencies and 100 seed titles are unchanged.
+
+Both training modes keep a suffix on tokens tagged as proper nouns. For example, `turkey` and `turkey_PROPN` now have independent vectors. A future guessing interface should keep their internal keys separate, offer clear display labels and avoid collapsing both into one lowercase lookup. POS tagging can make mistakes and does not separate every meaning of a common noun.
+
+[Context comparison](senses.py) uses up to ten surrounding words on each side within the sentence, excluding the search term. It compares common noun usage against the opening 1,500 characters and full article using TF-IDF cosine similarity, weighted 60% and 40%. Parenthetical titles have no automatic penalty. Candidates below 40% of the best matching sense are deferred. The proper-name score is diagnostic. It uses nearby names when at least three distinct ones are available. Only the common-noun score influences agriculture discovery. Topic and structural checks still apply independently.
+
+Each generation saves a timestamped timing report in seconds, including preparation, phrase discovery, model builds, disk reads, context comparison and ranking. Each model's `run.json` separates vocabulary construction, ten training passes and saving. A rerun marks existing models as reused and retains their original timings. Use the overall wall time for the invocation instead of summing nested measurements.
+
+### Local relevance and optional category evidence
+
+The current partial crawl covers 509 categories and 15,435 unique article IDs present in the November 2023 snapshot. The crawler starts with curated agriculture and related categories, follows approved branches breadth-first, skips cycles and stores the minimum depth and matching categories per ID. Only IDs found in the local title index enter the active bonus list.
+
+From `training/`, `python agriculture_categories.py --cached-only` rebuilds the list using available responses without contacting Wikipedia. The default response directory is `data/wikipedia/metadata/category_responses/`. It stores checkpoints and an inventory with unmatched pages and excluded branches. The active file is `data/wikipedia/metadata/agriculture_categories.json`.
+
+To resume online later, `python agriculture_categories.py` uses cached responses and requests missing categories up to depth three, targeting 30,000 local IDs. Use `--target` and `--depth` to change those limits. A short online run keeps the previous active file. Use `--fresh` for a new dated response directory. Keep the active file to reproduce the scoring inputs. Expansion itself works offline.
+
+The selector screens the opening definition for off-topic subjects. It removes the candidate name from keyword evidence and checks for at least two distinct agricultural stems and support in at least 12% of prose paragraphs. It also requires either two distinct stems in the opening 1,200 characters or 30% paragraph coverage. The TF-IDF similarity thresholds are 0.10 against the top three seed articles on average and 0.085 for the best opening match.
+
+Only surviving articles compete for novelty and balance. A matching Wikipedia page ID adds 0.08 once, regardless of how many categories match. Missing IDs keep the local score. The live list can differ from the November 2023 text. These thresholds and weights are provisional.
+
+Each generation records the retrieval date and category counts in `category_source.json`. Compare `selected_without_bonus` with `status` in `ranking.csv` to see which choices changed. A blank baseline flag means the article was outside the local-only selection. Changes to an early pick can affect later diversity scores. If too few candidates qualify, the batch stays short.
+
+### Controlled title expansion
+
+Starting with the Generation 2 proposal, [title expansion](title_expansion.py) supplements exact title matches with one offline search of the SQLite index. It considers nouns and two-word phrases found in at least three member articles, including concepts with no standalone page.
+
+- Match whole words in two- or three-word titles. Additional words must occur near the source concept or match the agricultural vocabulary. A small set of variants links forms such as *domesticated* and *domestic*.
+- Skip existing member IDs and exact candidates. Limit each source to 15 related titles and check at most 6,000 extra titles or ten times the requested batch size, whichever is larger. Newly discovered titles cannot trigger another expansion in the same round.
+- Compare exact and expanded contexts separately so the new titles do not change exact-match disambiguation. Both groups face the same structural, topical and seed relevance thresholds before competing for the same places.
+- Read `candidate_counts.json` for totals by discovery method. In `ranking.csv`, `term` is the source concept, `discovery` identifies the method, and `title_support` records modifier evidence for expansion. Rows marked `below batch cutoff` passed the filters but fell outside this round's selection.

@@ -19,7 +19,7 @@ class PreprocessingTests(unittest.TestCase):
         self.assertEqual(empty["sentences"], [])
         self.assertEqual((record["id"], record["title"]), ("2", "Alice"))
         self.assertEqual(len(record["sentences"]), 2)
-        self.assertIn(("alice", "PROPN"), record["sentences"][0])
+        self.assertIn(("alice_PROPN", "PROPN"), record["sentences"][0])
         self.assertIn(("grow", "VERB"), record["sentences"][0])
         self.assertIn(("farmer", "NOUN"), record["sentences"][1])
 

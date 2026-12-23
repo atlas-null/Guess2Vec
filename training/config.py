@@ -18,3 +18,6 @@ WIKIPEDIA_DATASET = "wikimedia/wikipedia"
 WIKIPEDIA_CONFIG = "20231101.en"
 AGRICULTURE_ROOT = "Category:Agriculture"
 WIKIPEDIA_REVISION = "b04c8d1ceb2f5cd4588862100d08de323dccfbaa"
+
+WORD2VEC_DEFAULTS = dict(vector_size=150, window=5, min_count=5, negative=5,
+                         epochs=10, workers=4, seed=SEED, sample=1e-4)

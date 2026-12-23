@@ -1,0 +1,122 @@
+{
+  "machinery": [
+    "Tractor",
+    "Reaper",
+    "Combine harvester",
+    "Agricultural machinery",
+    "Rice transplanter",
+    "Cultivator",
+    "Hay rake",
+    "Harrow (tool)",
+    "Mower",
+    "Threshing machine"
+  ],
+  "crops": [
+    "Durum",
+    "Maize",
+    "Paddy field",
+    "Barley",
+    "Oat",
+    "Soybean",
+    "Cassava",
+    "Sugarcane",
+    "Rye",
+    "Sorghum"
+  ],
+  "livestock": [
+    "Animal husbandry",
+    "Cattle",
+    "Sheep",
+    "Goat",
+    "Pig",
+    "Poultry farming",
+    "Dairy farming",
+    "Livestock",
+    "Pasture",
+    "Animal feed"
+  ],
+  "soil": [
+    "Soil structure",
+    "Soil fertility",
+    "Organic fertilizer",
+    "Vermicompost",
+    "Manure",
+    "Nitrogen cycle",
+    "Soil erosion",
+    "Soil science",
+    "Soil organic matter",
+    "Green manure"
+  ],
+  "water": [
+    "Irrigation",
+    "Irrigation sprinkler",
+    "Surface irrigation",
+    "Center-pivot irrigation",
+    "Tile drainage",
+    "Rainwater harvesting",
+    "Water conservation",
+    "Deficit irrigation",
+    "Evapotranspiration",
+    "Waterlogging (agriculture)"
+  ],
+  "horticulture": [
+    "Horticulture",
+    "Orchard",
+    "Greenhouse",
+    "Aquaponics",
+    "Viticulture",
+    "Plant nursery",
+    "Grafting",
+    "Pruning",
+    "Plant propagation",
+    "Market garden"
+  ],
+  "protection": [
+    "Weed control",
+    "Biological pest control",
+    "Integrated pest management",
+    "Pesticide",
+    "Herbicide",
+    "Insecticide",
+    "Fungicide",
+    "Weed",
+    "Plant pathology",
+    "Biopesticide"
+  ],
+  "cultivation": [
+    "Crop rotation",
+    "Tillage",
+    "Sowing",
+    "Conservation agriculture",
+    "Intercropping",
+    "Cover crop",
+    "Companion planting",
+    "Mulch",
+    "Plant breeding",
+    "Germination"
+  ],
+  "harvest": [
+    "Crop yield",
+    "Silo",
+    "Granary",
+    "Grain elevator",
+    "Hay",
+    "Silage",
+    "Threshing",
+    "Winnowing",
+    "Postharvest",
+    "Food storage"
+  ],
+  "systems": [
+    "Agriculture",
+    "Agronomy",
+    "Farm",
+    "Organic farming",
+    "Sustainable agriculture",
+    "Agroforestry",
+    "Agroecology",
+    "Subsistence agriculture",
+    "Intensive farming",
+    "Precision agriculture"
+  ]
+}
