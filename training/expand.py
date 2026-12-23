@@ -21,6 +21,7 @@ from offline_index import BASELINE, INDEX, normalize, read_articles
 tokenizer = importlib.import_module("03_tokenize")
 trainer = importlib.import_module("04_train")
 import phrases
+import evidence
 import senses
 
 TIMES = {}
@@ -59,7 +60,7 @@ def prepare(db, folder, members):
     start = perf_counter()
     stats = phrases.discover(manifest, db)
     corpus.save_json(folder / "concepts.json", stats)
-    dictionary = {t: v["spelling"] for t,v in stats.items() if " " in t}
+    dictionary = evidence.supported_phrases(manifest, stats)
     corpus.save_json(source / "phrases.json", dictionary)
     print(len(stats), "concepts,", len(dictionary), "phrases", flush=True)
     TIMES["phrase_discovery"] = perf_counter()-start

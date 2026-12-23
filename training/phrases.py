@@ -25,6 +25,24 @@ def spans(words, tags, surface):
         i += 1
 
 
+GENERIC = frozenset("""
+important other various different several many common major main large small
+significant particular specific certain numerous wide high low new recent
+""".split())
+
+
+def supported(count, documents, titled):
+    if titled:
+        return count >= 10 and documents >= 4
+    return count >= 20 and documents >= 8
+
+
+def reliable(term, count, documents, pmi, titled):
+    if term.split()[0] in GENERIC and not titled:
+        return False
+    return supported(count, documents, titled) and pmi >= (3 if titled else 6)
+
+
 def discover(manifest, db):
     freq, df, unigram = Counter(), Counter(), Counter()
     variants = defaultdict(Counter)
@@ -51,7 +69,7 @@ def discover(manifest, db):
         if len(words) > 1:
             pmi = (math.log2(n / total) -
                    sum(math.log2(unigram[w] / total) for w in words)) / (len(words)-1)
-            if pmi < 2 or (not titles and (n < 6 or pmi < 5)):
+            if not reliable(term, n, df[term], pmi, bool(titles)):
                 continue
         if titles or len(words) > 1 or df[term] >= 3:
             stats[term] = dict(tf=n, df=df[term], pmi=round(pmi, 3),

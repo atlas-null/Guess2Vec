@@ -47,29 +47,60 @@ def prepare(articles):
         yield {**article, "text": clean(article["text"])}
 
 
-def lemma(token):
+def acronym(token):
+    # Keep lowercase homographs (e.g. grafting scions) independent.
+    return token.is_alpha and len(token.text) >= 2 and token.text.isupper()
+
+
+def protect(surface, value, bases):
+    """Prefer attested bases over spaCy's fallback of just stripping s."""
+    if not surface.endswith("s") or value != surface[:-1]:
+        return value
+    if value in bases:
+        return value
+    if surface.endswith("ies") and surface[:-3] + "y" in bases:
+        return surface[:-3] + "y"
+    if surface.endswith(("ses", "xes", "ches", "shes", "zes")) and surface[:-2] in bases:
+        return surface[:-2]
+    # Unknown technical words are safer intact than with an invented stem.
+    return surface
+
+
+def lemma(token, bases=()):
     value = token.lemma_.lower()
     # The English model can interpret "pest" as a superlative of "p".
     if len(value) <= 1 and len(token.text) > 2:
         value = token.lower_
     if getattr(token, "pos_", None) == "PROPN":
         return value + "_PROPN"
-    return value
+    return protect(token.lower_, value, bases)
 
 
 def tokenize(nlp, articles, workers, batch_size):
     """Yield article records with aligned sentence-level lemmas and POS tags."""
+    index = nlp.get_pipe("lemmatizer").lookups.get_table("lemma_index")
+    bases = set(index["noun"]) | set(index["verb"])
     docs = nlp.pipe((a["text"] for a in articles), batch_size=batch_size, n_process=workers)
     for article, doc in zip(articles, docs, strict=True):
-        sentences, surfaces = [], []
+        sentences, surfaces, excluded = [], [], []
         for sentence in doc.sents:
-            words = [(lemma(t), t.pos_) for t in sentence if t.is_alpha]
+            words, surface = [], []
+            for t in sentence:
+                if t.is_space:
+                    continue
+                if acronym(t):
+                    excluded.append(t.text)
+                elif t.is_alpha:
+                    words.append((lemma(t, bases), t.pos_))
+                    surface.append(t.lower_)
+                    continue
+                surface.append("")
             if words:
                 sentences.append(words)
                 # A blank entry marks a punctuation/number boundary for phrase mining.
-                surfaces.append([t.lower_ if t.is_alpha else "" for t in sentence if not t.is_space])
+                surfaces.append(surface)
         yield {"id": article["id"], "title": article["title"],
-               "sentences": sentences, "surfaces": surfaces, "input_tokens": len(doc)}
+               "excluded_caps": excluded, "sentences": sentences, "surfaces": surfaces, "input_tokens": len(doc)}
 
 
 def benchmark(args):
@@ -137,6 +168,18 @@ def process_batch(batch, nlp, args):
     return records
 
 
+def unsupported(manifest, nlp):
+    """Find unattested stems using only this selection, independent of cache batches."""
+    index = nlp.get_pipe("lemmatizer").lookups.get_table("lemma_index")
+    known = set().union(*index.values())
+    candidates = set()
+    for row in corpus.rows(manifest, ["words", "surfaces"]):
+        for words, surface in zip(row["words"], row["surfaces"], strict=True):
+            known.update(surface)
+            candidates.update(w for w in words if not w.endswith("_PROPN"))
+    return sorted(candidates - known)
+
+
 def summarize(manifest, output):
     totals, nouns, counts = Counter(), Counter(), Counter()
     for row in corpus.rows(manifest, ["words", "pos", "reason", "input_tokens"]):
@@ -164,7 +207,7 @@ def persist(args):
     nlp.add_pipe("sentencizer")
     args.timings["load"] = perf_counter() - start
     settings = dict(revision=WIKIPEDIA_REVISION, min_words=args.min_words,
-                    spacy=spacy.__version__, model=nlp.meta["version"], format_version=4, proper_nouns="suffix_PROPN")
+                    spacy=spacy.__version__, model=nlp.meta["version"], format_version=6, proper_nouns="suffix_PROPN")
     folder = TOKENIZED_DIR / corpus.digest(settings)
     output = corpus.selection_dir(args.corpus, args.selection)
     output.mkdir(parents=True, exist_ok=True)
@@ -216,6 +259,7 @@ def persist(args):
         raise ValueError(f"{len(pending)} IDs absent from snapshot, e.g. {sorted(pending)[:5]}")
     manifest["parts"] = sorted(parts)
     stats = perf_counter()
+    manifest["restore_surface"] = unsupported(manifest, nlp)
     summarize(manifest, output)
     args.timings["summarize"] = perf_counter() - stats
     args.timings["total"] = perf_counter() - start
@@ -224,6 +268,7 @@ def persist(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--indexed", action="store_true", help="Use the local title index for selected IDs")
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--groups", type=int, default=10, help="Benchmark row groups per shard")

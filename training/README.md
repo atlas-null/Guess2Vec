@@ -45,7 +45,8 @@ The proposal would produce **1,130 articles**, 370 short of the 1,500 target. Re
 | [Cleaner](02_clean.py) | Cleans prose and offers optional article filters with exclusion counts. |
 | [Tokenizer](03_tokenize.py) | Benchmarks in memory or saves selected articles in resumable Parquet batches. |
 | [Trainer](04_train.py) | Trains a fresh Skip-gram model from a completed selection. |
-| Scripts 05–09 | Placeholders for evaluation, vocabulary selection, projection, puzzles and export. |
+| [Evaluator](05_evaluate.py) | Compares Gen 4 rankings and checks concept coverage offline. |
+| Scripts 06–09 | Placeholders for vocabulary selection, projection, puzzles and export. |
 
 ### What we downloaded
 
@@ -205,3 +206,88 @@ Starting with the Generation 2 proposal, [title expansion](title_expansion.py) s
 - Skip existing member IDs and exact candidates. Limit each source to 15 related titles and check at most 6,000 extra titles or ten times the requested batch size, whichever is larger. Newly discovered titles cannot trigger another expansion in the same round.
 - Compare exact and expanded contexts separately so the new titles do not change exact-match disambiguation. Both groups face the same structural, topical and seed relevance thresholds before competing for the same places.
 - Read `candidate_counts.json` for totals by discovery method. In `ranking.csv`, `term` is the source concept, `discovery` identifies the method, and `title_support` records modifier evidence for expansion. Rows marked `below batch cutoff` passed the filters but fell outside this round's selection.
+
+## Frozen Gen 4 gameplay review
+
+Run from training/ with the environment active. These commands read the existing model and cache.
+
+```bash
+python 05_evaluate.py > data/agriculture/pos-gen004-review.csv
+python 05_evaluate.py --pair flower honey nectar --pair tractor wheat "combine harvester"
+python 05_evaluate.py --coverage aquaponics hydroponics aeroponics phosphorus feces molasses
+```
+
+The default CSV has 20 exploratory pairs × six variants × ten guesses. Targets are hypotheses, some informed by prior results. Rank uses the full eligible pool. Preview uses handoff scoring and eligibility with endpoint aliases removed. It reports the first matching target spelling and can show duplicate labels. Inspect the key column for the original row. Normalized chooses one row per label (exact spelling first, otherwise first in model order) and admits the three reviewed growing methods. Actions adds selected verb keys without separating senses. Phrases then removes four generic prefixes. From that pool, min10 requires ten uses and soft instead subtracts up to 0.04 each for low frequency and limited article support, decreasing linearly to zero at 20 uses and five articles respectively. Counts refer to the chosen vector alone.
+
+On this sample, normalized and soft respectively placed 86 and 43 keys with fewer than ten uses in 200 top-ten slots. Frequency is a proxy for evidence. Assess familiarity and relevance separately with players. Compare actions against normalized to isolate verb inclusion, and soft against phrases to hold eligibility fixed.
+
+The [label rules](gameplay.py) apply only to this evaluation. Cached surfaces confirm all 101 pre-merge fece tokens came from feces and all 81 phosphoru tokens from phosphorus. Aquaponics is a seed, with 27 noun tokens under aquaponics and another 58 under aquaponic before merging. For future preprocessing, protect reviewed surface spellings by POS before phrase discovery, preserve adjectives and proper names, version the cache and recheck concept coverage. For genuinely absent concepts, check local titles and related articles for relevant contexts across multiple sources before proposing additions.
+
+## Pre-training audit on the same 1,000 Gen 4 articles
+
+The frozen pos-gen004 numbers and discovery settings above describe the original run. The clean-gen004 selection uses cache format 6. Format 5 was an intermediate audit. No model or next-generation proposal is produced by these commands. Run from training/ with the environment activated.
+
+```bash
+python 03_tokenize.py --indexed --workers 4 --batch-size 8 --checkpoint-size 100 --corpus agriculture --selection clean-gen004 --ids data/agriculture/generations/pos-gen004/ids.txt
+python audit_vocab.py
+```
+
+The tokenizer drops alphabetic all-caps tokens of length two or more before lowercasing and keeps a phrase boundary. This also drops legitimate abbreviations and Roman numerals. It checks final-s reductions against spaCy's noun and verb indexes, tries common plural alternatives and preserves uncertain forms. After selecting articles, it restores original lowercase spellings for proposed non-proper lemmas missing from both the dictionary and observed surfaces. The manifest records these decisions so cached batches remain reusable. Use corpus.rows to apply them. This can split valid unfamiliar inflections and cannot catch errors that produce another real word.
+
+| Evidence required | Mentions | Articles | Minimum PMI per extra word |
+|---|---:|---:|---:|
+| Phrase with local title match | 10 | 4 | 3 bits |
+| Phrase without title match | 20 | 8 | 6 bits |
+
+Untitled phrases with generic modifiers are excluded. Recheck mention and article thresholds after longest-match merging so weak phrases release their components. For v6 agriculture the trainer defaults to 10 occurrences and at least three articles (all articles for smaller fixtures), measured after merging. The original count default remains five for other selections. These are provisional training choices. Gameplay restrictions and semantic groupings remain frontend decisions.
+
+The audit outputs are under data/agriculture/tokens/clean-gen004/. vocabulary.csv compares every old model key and every new merged token, including peak single-article count. lemmas.csv compares changed non-proper forms before phrase merging. Its unsupported flag identifies unverified stems, not necessarily mistakes. caps.csv counts discarded spellings. phrases.json is the new merge dictionary. The new vocabulary has 9,724 entries including 1,042 phrases and covers 95.33% of post-merge occurrences. Compare rankings only after a separate training run with a fresh run ID. Do not rerun expand.py on frozen generations.
+
+## Generation 4.1 results
+
+The separate gen4.1 run used clean-gen004 and all 1,042 phrases including 42 triples. The same 1,000 articles produced 9,724 vectors in 67.4 seconds of training (ten epochs). No discovery or proposal followed. The original Gen 4 handoff remains unchanged. The standalone training command used was `python 04_train.py --corpus agriculture --selection clean-gen004 --run-id gen4.1 --phrases`. The run ID is now occupied.
+
+Reproduce the 20-pair comparison without training from training/ with the environment active.
+
+```bash
+python 05_evaluate.py --run pos-gen004-phrases --shared > data/agriculture/pos-gen004-phrases-review.csv
+python 05_evaluate.py --run gen4.1 --shared > data/agriculture/gen4.1-review.csv
+```
+
+Preview top-ten target hits rose from 7 to 8, and action-enabled hits from 9 to 11. When restricted to the same 4,693 action-enabled labels, hits went from 12 to 11. Combine harvester improved from tenth to first on that shared pool, while maize fell from fifth to sixteenth. Phrase occupancy in preview fell from 108 to 53 of 200 slots. The smaller vocabulary matters. These exploratory pairs and a single run do not establish an overall improvement in human playability.
+
+## Generation 4.2 and scoring benchmark
+
+One additional run on the same 1,000 articles used 100 dimensions, window 3 and 10 negative samples, compared with 150, 5 and 5 in 4.1. Both used ten epochs, four workers and seed 42. Training took 64.1 seconds and produced 9,693 vectors including 42 triples. No article search followed. The preparation and training commands below are historical. The run ID is occupied.
+
+```bash
+python spelling.py
+python 04_train.py --corpus agriculture --selection spelling-gen004 --run-id gen4.2 --phrases --vector-size 100 --window 3 --negative 10
+```
+
+The spelling selection references the same cached articles. A manifest mapping of 202 observed variants applies after surface restoration and before phrase merging. Both spellings must occur. Proper keys remain distinct. The previous phrase dictionary is canonicalized with the same rules. The resulting POS counts, training stream and evidence counts use the normalized keys. The spelling rules are heuristics and can miss variants.
+
+To repeat only the benchmark, run `OPENBLAS_NUM_THREADS=1 python scoring_benchmark.py` from training/ with the environment activated. Outputs in data/agriculture/scoring-4.2/ include summary.csv, rankings.csv, contrasts.csv and spellings.csv. The contrasts match clue pairs while toggling one scoring factor, pooling spellings, or switching the entire training configuration. The training contrast cannot isolate hyperparameters, spelling or multithreaded run variance.
+
+- The original 20 targets and 40 additional targets in benchmark_pairs.txt are exploratory. The additional list was fixed before scoring. The shared actions pool contains 4,762 canonical labels including selected verbs. The broader pool contains 8,164 non-proper labels. Both exclude clue labels per round. Six targets filtered in the actions pool count as misses. Mean reciprocal rank (MRR) averages 1/rank, assigning zero to missing or filtered targets. Low-count slots count top-ten answers with fewer than 20 normalized occurrences.
+- Gen 4.1 uses the canonical spelling's vector where available, otherwise the first observed model row in frequency order. The pooled control averages normalized variant vectors by training count and renormalizes. All runs share normalized labels and the same 4.2 evidence. The 4.1 baseline therefore differs from the earlier review.
+- The semantic score equally weights normalized midpoint cosine and the weaker clue cosine. Hub correction optionally subtracts the candidate's mean cosine to its answer pool before endpoint exclusion.
+- Count each clue and answer at most once per sentence, including pre-merge singles and merged phrases. For joint count J and expected count E under independence, use L = max(0, log2((J+1)/(E+1))). Pair association is J/(J+4) × L/(L+2). Context is the geometric mean across both clues. Support averages merged frequency capped at 20 and article count capped at 5, each scaled to 0–1.
+- Weights are 0.6 semantic, 0.3 optional context and 0.1 optional support, divided by the active weight sum. All eight combinations include semantic scoring. The benchmark measures target retrieval on the training corpus, with no player ratings or held-out articles.
+
+| Shared actions pool, top-ten hits out of 60 | 4.1 | 4.1 pooled | 4.2 |
+|---|---:|---:|---:|
+| Semantic only | 23 | 24 | 21 |
+| + support | 28 | 28 | 26 |
+| + hub | 33 | 33 | 36 |
+| + support and hub | 31 | 31 | 35 |
+| + context | 39 | 39 | 40 |
+| + context and support | 38 | 38 | 39 |
+| + context and hub | 39 | 39 | 39 |
+| + all three | 39 | 39 | 39 |
+
+Context raised hits from 12 to 26 on the additional 40 pairs for Gen 4.1 and from 10 to 26 for Gen 4.2. Prefer testing context first. Hub correction reduces low-count exposure but can displace strong specialist answers. Gen 4.2 combine harvester for tractor/wheat fell from sixth with context to 49th with context and hub correction.
+
+## Hybrid scoring handoff
+
+Run `OPENBLAS_NUM_THREADS=1 python scoring_benchmark.py --sweep` then `OPENBLAS_NUM_THREADS=1 python export_hybrid.py` from training/ with the environment active. Verify with `node models/agriculture/hybrid-4.1/check.mjs`. The [frontend guide](handoff/README.md) ships with models/agriculture/hybrid-4.1.zip. The sweep uses 65% semantic and 35% context, no support bonus, and hub multipliers 0 through 1 in steps of 0.1. Results are in data/agriculture/hub-sweep/. The winner by actions-pool MRR was 4.1 at 0.10. Full correction placed one more target in the top ten but three fewer first.

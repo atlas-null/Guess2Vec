@@ -14,7 +14,20 @@ import gensim
 from gensim.models import Word2Vec
 
 import corpus
+import evidence
+from gensim.utils import RULE_DEFAULT, RULE_DISCARD
 from config import CORPORA, MODEL_DIR, WORD2VEC_DEFAULTS
+
+
+def build_vocabulary(model, sentences, manifest, dictionary, min_docs):
+    trim = None
+    if min_docs > 1:
+        _, documents, _ = evidence.support(manifest, dictionary)
+
+        def trim(word, count, min_count):
+            return RULE_DEFAULT if documents[word] >= min_docs else RULE_DISCARD
+
+    model.build_vocab(sentences, trim_rule=trim)
 
 
 def train(args):
@@ -28,6 +41,8 @@ def train(args):
     if not manifest["counts"].get("sentences"):
         raise ValueError("No sentences survived filtering")
     settings = {key: getattr(args, key) for key in WORD2VEC_DEFAULTS}
+    default_count, min_docs = evidence.thresholds(manifest)
+    settings["min_count"] = args.min_count or default_count
     settings.update(sg=1, hs=0)
     start = perf_counter()
     sentences = corpus.Sentences(manifest)
@@ -37,7 +52,7 @@ def train(args):
         dictionary = json.loads(source.with_name("phrases.json").read_text())
         sentences = PhraseSentences(manifest, dictionary)
     model = Word2Vec(**settings)
-    model.build_vocab(sentences)
+    build_vocabulary(model, sentences, manifest, dictionary, min_docs)
     vocab_end = perf_counter()
     if len(model.wv) < 2:
         raise ValueError("Vocabulary too small. Add articles or reduce --min-count.")
@@ -50,7 +65,7 @@ def train(args):
     report = dict(corpus=args.corpus, selection=args.selection, run_id=args.run_id,
                   selection_digest=corpus.digest(manifest), preprocessing=manifest["settings"],
                   counts=manifest["counts"], gensim=gensim.__version__, settings=settings,
-                  phrases=args.phrases, tokens_per_epoch=model.corpus_total_words,
+                  min_documents=min_docs, phrases=args.phrases, tokens_per_epoch=model.corpus_total_words,
                   vocabulary=len(model.wv), effective_words=effective, raw_words=raw,
                   elapsed_seconds=perf_counter()-start)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -72,11 +87,14 @@ def parse_args(argv=None):
     parser.add_argument("--run-id", type=corpus.label, required=True)
     parser.add_argument("--phrases", action="store_true", help="Merge detected concepts before training")
     for key, default in WORD2VEC_DEFAULTS.items():
+        if key == "min_count":
+            parser.add_argument("--min-count", type=int, help="Default 10 for v6 agriculture, otherwise 5")
+            continue
         parser.add_argument("--" + key.replace("_", "-"), type=type(default), default=default,
                             help=f"default: {default}")
     args = parser.parse_args(argv)
     for key in WORD2VEC_DEFAULTS:
-        if key not in ("seed", "sample") and getattr(args, key) < 1:
+        if key not in ("seed", "sample") and getattr(args, key) is not None and getattr(args, key) < 1:
             parser.error(f"{key} must be positive")
     if not 0 <= args.sample <= 1 or not 0 <= args.seed < 2**32:
         parser.error("Use a sampling threshold in [0,1] and an unsigned 32-bit seed")
