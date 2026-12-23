@@ -1,10 +1,8 @@
-# Builds the SvelteKit site and publishes it to GitHub Pages on every push to main.
+# Manual only while automatic Pages deployments are paused.
 # One-time setup on GitHub: Settings → Pages → Build and deployment → Source: GitHub Actions.
 name: Deploy to GitHub Pages
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
