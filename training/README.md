@@ -8,6 +8,12 @@ Only agriculture has been trained. The general model is a future comparison. Gen
 
 ## Current handoff
 
+**hybrid-5.1** supersedes hybrid-4.1 and the Gen 4 preview formula. The bundle lives at `models/agriculture/hybrid-5.1/` (git-ignored); see its `README.md`. It ships normalized Gen 5.1 vectors, hub values, a sentence-association matrix from 130,635 Gen 5.1 sentences (1,500 articles), spelling aliases, a dependency-free scorer, and a `model/` folder with the Gensim model, POS counts and key sources. Weights changed to 55% semantic and 45% context. Run `node check.mjs` inside it to verify the 60 expected top tens. The game export reads it:
+
+`python -I export_game_data.py models/agriculture/hybrid-5.1 ../static/data` (with the Gen 4 handoff's `.venv` Python), then copy `static/data` into `prototype/mystery-word/data`. Cuts are matched by spelling, since numeric IDs change between releases. Keys new in 5.1 were screened with `models/agriculture/review/screen_new_keys.py` and `new_5_1_review.py`, which append to `selection/game_exclude.txt`. hybrid-4.1 stays in `models/agriculture/hybrid-4.1/` for comparison.
+
+### Gen 4 package
+
 The local handoff ZIP is `training/models/agriculture/pos-gen004-handoff.zip` from the repository root. Share it separately because Git ignores models, data and virtual environments. It contains the model, recorded settings, phrase spellings, POS counts, source IDs, pinned dependencies, this generation's puzzle guide and a runnable `preview.py`. The original model ZIP remains available as `pos-gen004-phrases.zip`.
 
 ## Measured generation history

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Mystery word · prototype</title>
+	<link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+	<main>
+		<header>
+			<h1>Mystery word</h1>
+			<p class="dim">Prototype · <span id="model">loading…</span></p>
+		</header>
+
+		<section class="bounds" aria-label="Clues">
+			<p class="dim">The mystery word is closer to everything inside these two bounds.</p>
+			<div class="bound-row">
+				<div class="bound"><span class="label">bound</span><strong id="bound-a">…</strong><span class="num" id="bound-a-sim"></span></div>
+				<div class="bound"><span class="label">bound</span><strong id="bound-b">…</strong><span class="num" id="bound-b-sim"></span></div>
+			</div>
+			<p class="dim">Within bounds means similarity ≥ <span class="num" id="radius">…</span></p>
+		</section>
+
+		<section class="bank" aria-label="Word bank">
+			<h2>Word bank <span class="dim" id="bank-note"></span></h2>
+			<ul id="bank"></ul>
+		</section>
+
+		<form id="guess-form" autocomplete="off">
+			<input id="guess" type="text" placeholder="Type a guess" aria-label="Guess" disabled />
+			<button type="submit" disabled>Guess</button>
+		</form>
+		<p id="message" role="status"></p>
+
+		<section class="lists">
+			<div>
+				<h2>Within bounds <span class="dim" id="within-count"></span></h2>
+				<div class="target" id="target"></div>
+				<ol id="within"></ol>
+				<p class="dim legend">Bar: empty at the threshold, full at the mystery word (1.000). Gap = 1 − similarity.</p>
+			</div>
+			<div>
+				<h2>Outside bounds <span class="dim" id="outside-count"></span></h2>
+				<ul id="outside"></ul>
+			</div>
+		</section>
+
+		<div class="actions">
+			<button id="reveal" type="button" disabled>Reveal</button>
+			<button id="new-round" type="button" disabled>New round</button>
+		</div>
+		<section id="answer" hidden></section>
+	</main>
+	<script type="module" src="./app.js"></script>
+</body>
+</html>

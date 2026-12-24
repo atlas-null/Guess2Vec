@@ -1,0 +1,30 @@
+{
+  "data_version": 6,
+  "run_id": "hybrid-5.1",
+  "dims": 150,
+  "count": 1441,
+  "mystery_count": 431,
+  "score": "hybrid-5.1 with one target, game split: 0.65*(cos(x,m) - 0.10*hub[x]) + 0.35*association(m,x), divided by the highest possible score; the mystery word is 1.0",
+  "score_ceiling": 0.9884165414422751,
+  "direction": "cosine of hybrid-5.1 vectors, for graph direction and compass words only",
+  "vector_format": "float32 little-endian, unit rows",
+  "scores_format": "float32 little-endian, mystery x key",
+  "rules": {
+    "answer_pool": "hybrid-5.1 allowed answers",
+    "min_uses": 20,
+    "counts_from": "hybrid-5.1 model (Gen 5.1, 1,500 articles), summed over key_sources spellings",
+    "excluded_not_agriculture": 2262,
+    "mystery": "single nouns (>= 70% noun in Gen 5.1 POS counts), >= 100 uses",
+    "max_phrase_words": 2,
+    "merge": "drop descriptive modifiers; -ing -> base word",
+    "no_merge": [
+      "drain_field",
+      "open_source",
+      "prairie_strip",
+      "shearing",
+      "short_ton",
+      "social_justice"
+    ]
+  },
+  "source": "English Wikipedia contributors, November 2023 snapshot (wikimedia/wikipedia 20231101.en), revision b04c8d1ceb2f5cd4588862100d08de323dccfbaa"
+}

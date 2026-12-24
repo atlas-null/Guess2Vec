@@ -1,5 +1,7 @@
 # Guess2Vec | Puzzle handoff for Claude
 
+> **Superseded scoring.** This guide describes the Gen 4 package and its preview formula. The current model is **hybrid-4.1** (`models/agriculture/hybrid-4.1/`, see its `README.md`), which adds hub correction and sentence association. The vocabulary, phrase and export advice below still applies.
+
 You’re helping the frontend developer build puzzles for a static SvelteKit game. Each round shows two clue words (the **bounds**). Players guess a word or phrase that connects them. Multiple answers can be good. The frontend developer owns puzzle selection, scoring, vocabulary, visual design and difficulty.
 
 For the **first deliverable**, produce a review sheet of 20 candidate pairs with the ten highest-ranked guesses for each. Include unfamiliar terms and bad matches in the review so the developer can see where the model fails. Agree on a few good rounds before generating a large puzzle bank.
@@ -104,7 +106,7 @@ Review spelling and POS errors before exposing them to players. A model key can 
 
 ## 5. Export for the browser
 
-Build assets offline. Keep Python and model files out of `static/`. The repository's `Guess2Vec_Training.md` section 8 describes the proposed web format. Coordinate changes with the frontend developer.
+Build assets offline. Keep Python and model files out of `static/`. The repository's [pipeline guide](../PIPELINE.md#step-12-export-for-the-web), Step 12, describes the proposed web format. Coordinate changes with the frontend developer.
 
 - Use one stable, ordered list of accepted keys in `guesses.json`. Write matching unit vectors in the same order as little-endian float32 rows in `vectors.bin`. After filtering, rebuild indices. Check that byte length equals guess count × dimensions × 4.
 - Give each entry in `bounds.json` a `guessIndex` pointing to its vector. Each `pairs.json` pair uses two distinct **bound indices**. Never treat a bound index as a vector row.
