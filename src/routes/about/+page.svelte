@@ -87,10 +87,8 @@
     <section>
       <h2 class="label" id="what-is-guess2vec">What is GUESS2VEC</h2>
       <p>
-        GUESS2VEC is a game where you either guess a mystery word in as few tries as
-        possible, or rack up as many points as you can by guessing words close to the
-        mystery word, all visualized in 3D space. Words are plotted in a 3D coordinate
-        system using word embeddings from a model called WORD2VEC.
+        GUESS2VEC is a game where you place words in 3D space around a set of compass
+        words, then see how close you came to where a model called WORD2VEC puts them.
       </p>
       <p>
         The name GUESS2VEC is a play on WORD2VEC (Word-to-Vector).
@@ -102,9 +100,9 @@
     <section>
       <h2 class="label" id="how-to-play">How to Play</h2>
       <p>
-        Use the surrounding words as a reference and guess a word that fits
-        somewhere between them. The closer your guess lands to the mystery
-        point, the better.
+        Use the compass words at the ends of each axis as a reference and drag each of
+        your five words to where you think it belongs. A bullseye earns 100 points, a
+        near miss 50, and landing in the same region 20.
       </p>
     </section>
 
@@ -114,14 +112,12 @@
       <h2 class="label" id="how-it-works">How It Works</h2>
       <p>
         A model is trained on a large collection of text and assigns each word a set of
-        values based on the contexts it appears in. These values have hundreds of
-        dimensions, because a word's meaning depends on many different contexts and can
-        vary widely.
+        values based on the contexts it appears in. Comparing these values tells us how
+        related two words are.
       </p>
       <p>
-        We compress these values down to three dimensions so the words can be plotted in
-        3D space. From there, we pick a mystery word, collect the player's guesses, and
-        score each guess by how close its meaning is to the mystery word.
+        A word's position on each axis depends on how much more related it is to one
+        compass word than the other, so it sits closer to the end it fits best.
       </p>
     </section>
 
@@ -145,9 +141,8 @@
       <p>
         The data comes from Wikipedia articles with unnecessary details removed, such as
         hyperlinks, sources, and comments. This leaves plain text that we can train a
-        model on. Names are replaced with a placeholder before training, and the words
-        used in the game are limited to common nouns, so there are no names, acronyms,
-        etc.
+        model on. Names are tagged separately during training and kept out of the game,
+        and the words used in the game are limited to common words and short phrases.
       </p>
     </section>
 
@@ -157,8 +152,8 @@
       <h2 class="label" id="model-training">The Model Training</h2>
       <p>
         WORD2VEC is a small embedding model whose goal is to represent words as vectors:
-        lists of numbers (about 300 per word) learned from the contexts each word appears
-        in. Words that are used in similar contexts end up with similar vectors.
+        lists of numbers (150 per word) learned from the contexts each word appears in.
+        Words that are used in similar contexts end up with similar vectors.
       </p>
       <p>
         The model is trained on the Wikipedia articles. More specifically, it reads
@@ -167,10 +162,9 @@
         its predictions become more accurate with each pass over the data.
       </p>
       <p>
-        However, 300 dimensions are far too many to visualize, and words are used in many
-        different and unrelated contexts. To graph the words, we compress their vectors
-        down to 3D, first with PCA and then with UMAP. We lose some context, but we gain
-        the ability to plot words on a chart.
+        Similar vectors are good at finding words of the same kind, but weaker at words
+        that simply go together. To help with that, we also count how often words appear
+        in the same sentence.
       </p>
     </section>
 
@@ -182,6 +176,7 @@
         The website is built with SvelteKit, using HTML, CSS, JavaScript, and some
         TypeScript from SvelteKit's default setup. Vite runs the development server and
         builds the site, and the 3D graphics use Three.js, which renders with WebGL.
+        There is no server behind the game, so everything runs in your browser.
       </p>
     </section>
   </article>

@@ -99,12 +99,26 @@
             <p>This game needs WebGL. Try turning on hardware acceleration or using another browser.</p>
         {/if}
     </div>
+    {#if showStart}
+        <!-- start screen: blurs everything behind it until the player chooses Play -->
+        <nav class="start" aria-label="Start">
+            <h1 class="start-title">GUESS2VEC</h1>
+            <button type="button" onclick={play}>PLAY</button>
+            <a href={resolve('/about')}>ABOUT</a>
+            <a href={resolve('/contact')}>CONTACT</a>
+        </nav>
+    {/if}
 </main>
+
+<script module>
+    // module scope survives in-app navigation (about -> home) but resets on a page reload
+    let startPassed = false;
+</script>
 
 <script>
     import * as THREE from 'three';
     import { onMount } from 'svelte';
-    import { asset } from '$app/paths';
+    import { asset, resolve } from '$app/paths';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { FontLoader } from 'three/addons/loaders/FontLoader.js';
     import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
@@ -192,6 +206,12 @@
     let container;
     let webglFailed = $state(false);
 
+    // the start screen covers the page until Play; once passed it stays gone until a full reload
+    let showStart = $state(!startPassed);
+    function play() {
+        startPassed = true;
+        showStart = false;
+    }
     let data = $state.raw(/** @type {import('#lib/game.ts').GameData | null} */ (null));
     let round = $state.raw(/** @type {import('#lib/constellation.ts').Constellation | null} */ (null));
     /** the player's position for each word, or null if not placed */
@@ -285,6 +305,18 @@
       finished = true;
       total += roundPoints;
     }
+
+    // the game fills the window, so lock page scrolling only while this page is open
+    // (a :global(body) style would stay loaded after navigating and lock the About page too)
+    $effect(() => {
+      const { margin, overflow } = document.body.style;
+      document.body.style.margin = '0';
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.margin = margin;
+        document.body.style.overflow = overflow;
+      };
+    });
 
     onMount(() => {
       const w = window.innerWidth;
@@ -849,10 +881,23 @@
       window.addEventListener('resize', onResize);
 
       const clock = new THREE.Clock();
+      // behind the start screen the scene turns slowly counterclockwise (seen from above)
+      // around the vertical z axis; on Play it coasts to a stop and settles into a corner view
+      const IDLE_SPIN = 0.12; // rad/s
+      let idling = showStart;
 
       renderer.setAnimationLoop(() => {
         const dt = Math.min(clock.getDelta(), 0.1); // cap so a backgrounded tab doesn't jump
         controls.update();
+        if (idling) {
+          if (showStart) {
+            rotateWorld(frameRotation.copy(WORLD_UP).multiplyScalar(IDLE_SPIN * dt));
+          } else {
+            idling = false;
+            spin.copy(WORLD_UP).multiplyScalar(IDLE_SPIN);
+            motion = 'coasting';
+          }
+        }
         if (dragPointer === null) stepMotion(dt);
         faceVerticalLetter();
         faceFlatLetters();
@@ -936,10 +981,6 @@
 </script>
 
 <style>
-    :global(body) {
-        margin: 0;
-        overflow: hidden;
-    }
 
     .scene {
         position: absolute;
@@ -1142,6 +1183,51 @@
     .tiers {
         margin: 0.6rem 0 0;
         font-size: 0.75rem;
+    }
+
+    /* start screen: covers the whole window (nav bar included) and blurs it */
+    .start {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1.25rem;
+        background: rgb(0 0 0 / 0.35);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
+    .start a,
+    .start button {
+        padding: 0.3rem 0.8rem;
+        border: none;
+        background: none;
+        font: inherit;
+        font-size: 1.25rem;
+        letter-spacing: 0.1em;
+        color: var(--text-muted);
+        text-decoration: none;
+        cursor: pointer;
+        transition: color 0.3s;
+    }
+    .start .start-title {
+        margin: 0 0 1rem;
+        padding: 0.3rem 0.8rem;
+        letter-spacing: 0.1em;
+        cursor: default;
+        transition: color 0.3s;
+        font-size: 2.5rem;
+        font-weight: bold;
+        color: var(--text);
+    }
+    .start a:hover,
+    .start button:hover,
+    .start .start-title:hover,
+    .start a:focus-visible,
+    .start button:focus-visible {
+        color: var(--accent-text);
     }
 
     .menu {
