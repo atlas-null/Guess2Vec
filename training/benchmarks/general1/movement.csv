@@ -1,0 +1,17 @@
+model,section,mode,count,median,over035
+general-gen000-coco,original,half,35,0.0,0
+general-gen000-coco,extension,half,20,0.0,0
+general-gen000-coco,original,full,30,0.0,0
+general-gen000-coco,extension,full,25,0.0,0
+general-gen001a,original,half,35,0.20729167534343068,10
+general-gen001a,extension,half,20,0.001061446122335289,6
+general-gen001a,original,full,30,0.21388523028394169,11
+general-gen001a,extension,full,25,0.08599640455142886,6
+general-gen001b,original,half,35,0.21198033975478336,8
+general-gen001b,extension,half,20,0.03805963645398597,5
+general-gen001b,original,full,30,0.1802098489161612,12
+general-gen001b,extension,full,25,0.08610166380274642,5
+general-gen001c,original,half,35,0.19817979958268805,9
+general-gen001c,extension,half,20,0.04784064457228462,5
+general-gen001c,original,full,30,0.3124215265079573,14
+general-gen001c,extension,full,25,0.07889884105685517,3

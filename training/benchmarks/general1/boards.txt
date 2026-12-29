@@ -1,0 +1,10 @@
+dev|wildlife|half|land water cold hot - air|otter eagle rabbit walrus frog
+dev|baking|full|sweet salty dry wet hot cold|syrup flour bread butter soup
+dev|anatomy|half|head foot bone muscle - skin|skull jaw ankle rib tendon
+dev|rail|full|road rail cargo passenger city country|truck train bus bicycle station
+dev|computing|half|input output sound image - portable|keyboard camera printer speaker laptop
+eval|storm|full|wet dry cold hot calm wind|rain snow tornado fog sunshine
+eval|fashion|half|summer winter hand foot - head|mitten boot hat scarf sandal
+eval|orchestra|full|string wind high low quiet loud|violin trumpet flute drum cello
+eval|workshop|half|wood metal cut join - electric|hammer saw nail drill screw
+eval|tourism|full|city beach home travel sleep eat|hotel restaurant airport suitcase resort

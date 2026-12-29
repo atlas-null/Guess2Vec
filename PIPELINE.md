@@ -28,7 +28,9 @@ This guide walks through every stage of the project in order: the Python data pi
 
 Scripts 01–04 support downloading, preprocessing and training from an explicit ID list. See the [training guide](training/README.md) for commands. Agriculture selection runs offline through `expand.py`. Steps 5 onward are planned. Cleaning and tokenization share a streaming pass.
 
-> **Current model:** **hybrid-5.1**, a scoring bundle at `training/models/agriculture/hybrid-5.1/` (git-ignored). It holds normalized Gen 5.1 vectors (150 dimensions, 10,318 keys, 6,155 allowed answers, spelling aliases), hub values and a sentence-association matrix from 130,635 sentences of 1,500 agriculture articles, a dependency-free `scorer.mjs` and `check.mjs`, and a `model/` folder (Gensim model, POS counts, key sources). It supersedes hybrid-4.1 and the Gen 4 preview formula below. `training/export_game_data.py` turns it into the game data in `static/data/`, reading use counts and POS tags from its `model/` folder.
+> For new work follow [General 0](training/GENERAL.md) and the [next chat checklist](training/NEXT_CHAT.md). The [5.4 playtest](training/handoff54/README.md) is the agriculture reference. The older settings below document earlier agriculture runs.
+
+> **Checked-in game data uses** **hybrid-5.1**, a scoring bundle at `training/models/agriculture/hybrid-5.1/` (git-ignored). It holds normalized Gen 5.1 vectors (150 dimensions, 10,318 keys, 6,155 allowed answers, spelling aliases), hub values and a sentence-association matrix from 130,635 sentences of 1,500 agriculture articles, a dependency-free `scorer.mjs` and `check.mjs`, and a `model/` folder (Gensim model, POS counts, key sources). It supersedes hybrid-4.1 and the Gen 4 preview formula below. `training/export_game_data.py` turns it into the game data in `static/data/`, reading use counts and POS tags from its `model/` folder.
 
 ```
 training/
@@ -61,11 +63,9 @@ For puzzle work on the handoff model alone, `gensim==4.4.0` and `numpy==2.4.6` a
 
 Use [wikimedia/wikipedia, 20231101.en](https://huggingface.co/datasets/wikimedia/wikipedia/tree/main/20231101.en). Pin the repository revision before acquisition. Record the revision, source URLs, attribution, license, checksums and selection settings in `data/wikipedia/metadata/`.
 
-1. Start with a 1,000-article smoke test and a representative 50,000-article general pilot across shards. Measure bytes per article, throughput and peak disk usage before scaling up.
-2. After review, download the 41 original Parquet shards once into `data/wikipedia/original/`. Resume interrupted transfers and avoid a second full dataset cache.
-3. Build the local title index with `offline_index.py`. Run `expand.py 0` for 100 agricultural seeds and review the proposal before advancing. See [offline expansion](training/README.md#offline-agriculture-expansion).
-4. Sample general articles across shards using a stable seeded hash of article ID. Include agriculture naturally. Start with 300,000–1,000,000 general articles after the pilot and expand based on evaluation.
-5. Store selection IDs, provenance and counts under `data/<corpus>/` for `agriculture` and `general`. Train each model independently.
+1. Reuse the verified local snapshot and title index. Check the metadata before any acquisition. Keep the 41 original shards shared between corpora.
+2. Follow the [balanced selection plan](training/GENERAL.md) for 1,000 unique articles after cleaning across 20 subjects. Record IDs, provenance, rejections and substitutions under `training/data/general/`.
+3. Measure subject coverage, token distribution, throughput and peak storage before scaling. Train general independently and preserve the agriculture baseline.
 
 **Storage target** is 40 GB total, including the environment, models, metadata and temporary files. Allow 11.63 GB for the source and provisionally 4–7 GB for compressed tokens. Measure the actual cost including noun tags during the pilot. Stop before exceeding the budget. Keep only original and tokenized article archives. Stream raw and cleaned records in batches.
 

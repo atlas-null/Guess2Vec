@@ -1,5 +1,7 @@
 # Guess2Vec — Training and Data Pipeline Handoff
 
+> **Historical implementation plan.** For current work read the [next chat checklist](training/NEXT_CHAT.md) and [General 0 plan](training/GENERAL.md) first.
+
 **Purpose:** Developer-facing implementation plan for the offline Python pipeline, and onboarding context for a coding agent working in the existing Guess2Vec repository. This supplements `README.md` and `PIPELINE.md`; read both and inspect the current tree before editing. The repository may have progressed since this handoff was written (2026-12-21). Preserve existing compatible work and coordinate schema changes with the frontend developer.
 
 ## 1. Project goal and decisions

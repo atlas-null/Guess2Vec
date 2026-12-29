@@ -96,6 +96,11 @@ class PhraseSentences:
         self.dictionary = dictionary
 
     def __iter__(self):
+        if self.manifest.get("settings", {}).get("premerged"):
+            if corpus.digest(self.dictionary) != self.manifest["settings"]["dictionary"]:
+                raise ValueError("Premerged dictionary mismatch")
+            yield from corpus.Sentences(self.manifest)
+            return
         for row in corpus.rows(self.manifest, ["words", "pos", "surfaces"]):
             for sentence in zip(row["words"], row["pos"], row["surfaces"], strict=True):
                 yield merge(*sentence, self.dictionary)

@@ -2,7 +2,7 @@
 
 A browser game built on word embeddings. We train a small word2vec model on agriculture articles from Wikipedia and use it to score how words relate. The main game is **Constellation**, a 3D word-placement game. Each axis of a half sphere ends in a compass word. The player places five words where they think they belong, and the model's own positions are revealed and scored. See [GAME.md](GAME.md) for the full design, the current fairness problems and the planned fixes.
 
-> **Status:** Early development. The website (SvelteKit) is set up and deploys to GitHub Pages. The current agriculture model is **hybrid-5.1**: 150-dimension Gen 5.1 vectors over 10,318 keys (6,155 allowed answers) from 1,500 articles, scored by meaning similarity plus sentence association. Its bundle is at `training/models/agriculture/hybrid-5.1/` (git-ignored). The home page runs the Constellation game, and `prototype/mystery-word/` the mystery-word game, both built from it with `training/export_game_data.py`. The current focus is making Constellation feel fair: intuitive compass words and words to place, and answer positions that match what players expect (see [GAME.md](GAME.md)). See the [training guide](training/README.md) and the [puzzle handoff](training/CLAUDE_PUZZLES.md).
+> **Training status** — The checked-in game uses agriculture hybrid-5.1. The [Gen 5.4 playtest](training/handoff54/README.md) is the preferred agriculture comparison. The [General 2C frontend handoff](training/handoff2c/README.md) and [benchmark results](training/benchmarks/general2/results.md) are ready for playtesting.
 
 ---
 
@@ -162,14 +162,14 @@ npm run preview   # serve the production build locally
 
 1. **Corpus:** share a single English Wikipedia snapshot across independent agriculture and general models.
 2. **Preprocessing:** tokenize with spaCy, keep track of nouns and their frequencies, and suffix proper nouns with `_PROPN`.
-3. **Training:** train phrase-aware word2vec with gensim at 150 dimensions (done through Generation 4 for agriculture). Check quality by looking at nearest neighbors and fixed clue pairs.
+3. **Training** — Agriculture experiments through 5.5 are complete. General 2C uses 5,000 Wikipedia articles plus COCO captions and Simple English Wikipedia.
 4. **Vocabulary:** choose the bound-word list (common nouns) and the larger guess vocabulary of single words and phrases.
 5. **Reduction:** keep 150D for scoring unless a PCA reduction preserves the rankings. Run UMAP to 3D on the bound words for display. Tune UMAP and compare against PCA with trustworthiness and nearest-neighbor overlap.
 6. **Puzzles:** start with a review sheet of 20 candidate pairs and their top 10 guesses. Use KMeans clusters to find more candidates, and review every pair by hand.
 7. **Export:** write data files into `static/data/`. Vectors are little-endian float32 unit rows. Round coordinates and check that Python and browser scores agree.
 8. **Frontend:** build the Three.js scene (points, labels, orbit controls), the guess input and the scoring logic.
 9. **Deploy:** the GitHub Actions workflow in `.github/workflows/deploy.yml` builds the site and publishes it to GitHub Pages. It is manual-only for now (see [Deployment](#deployment)).
-10. **Fairness (current focus):** make Constellation's answers match player intuition. This means a test set of pairs players would expect, wider association (paragraph level), a larger window, a broader corpus, and possibly ConceptNet/WordNet relations. See [GAME.md](GAME.md) §4–5.
+10. **Fairness** — Review the [window and context experiments](training/CONSTELLATION.md). Test general model placements against human expectations across themes.
 
 ### Open decisions
 

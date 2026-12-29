@@ -1,0 +1,4 @@
+dev|food|hot_dog bun puppy|ice_cream dessert winter|peanut_butter bread oil|fast_food restaurant speed|black_pepper spice color|fresh_water river salt
+dev|vehicles|school_bus student teacher|passenger_train station truck|electric_car battery coal|freight_train cargo tourist|steam_engine locomotive refrigerator|sport_car race bicycle
+eval|electronics|cell_phone call blood|mobile_phone telephone truck|digital_camera photo song|computer_keyboard type piano|video_game play newspaper|microwave_oven heat freeze
+eval|music|electric_guitar string battery|bass_drum beat fish|musical_instrument music tool|brass_instrument trumpet violin|string_instrument violin rope|concert_band music bracelet

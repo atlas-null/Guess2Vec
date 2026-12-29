@@ -1,0 +1,141 @@
+id,task,word,partner_or_A,B,provisional_expectation
+Q001,association,water,fish,,top 30
+Q002,association,milk,cow,,top 20
+Q003,association,honey,bee,,top 10
+Q004,association,field,tractor,,top 50
+Q005,association,water,shrimp,,top 50
+Q006,association,pond,fish,,top 30
+Q007,association,river,salmon,,top 40
+Q008,association,seafood,shrimp,,top 20
+Q009,association,freshwater,fish,,top 20
+Q010,association,fish,water,,top 30
+Q011,association,pond,duck,,top 30
+Q012,association,rain,flood,,top 30
+Q013,association,drought,water,,top 50
+Q014,association,desert,sand,,top 20
+Q015,association,snow,winter,,top 15
+Q016,association,sun,heat,,top 30
+Q017,association,frost,winter,,top 30
+Q018,association,storm,rain,,top 20
+Q019,association,rainfall,flood,,top 30
+Q020,association,river,flood,,top 30
+Q021,association,barn,hay,,top 20
+Q022,association,horse,hay,,top 30
+Q023,association,grass,cattle,,top 40
+Q024,association,sheep,wool,,top 15
+Q025,association,chicken,egg,,top 15
+Q026,association,pig,pork,,top 10
+Q027,association,cattle,beef,,top 15
+Q028,association,goat,milk,,top 20
+Q029,association,dairy,cheese,,top 15
+Q030,association,hen,egg,,top 10
+Q031,association,farm,barn,,top 40
+Q032,association,farm,tractor,,top 40
+Q033,association,farmer,field,,top 50
+Q034,association,fence,farm,,top 50
+Q035,association,flower,bee,,top 20
+Q036,association,flower,honey,,top 30
+Q037,association,orchard,apple,,top 20
+Q038,association,grape,wine,,top 10
+Q039,association,vineyard,grape,,top 10
+Q040,association,tree,fruit,,top 30
+Q041,association,tree,leaf,,top 30
+Q042,association,tree,bark,,top 30
+Q043,association,forest,timber,,top 20
+Q044,association,wood,tree,,top 30
+Q045,association,plant,sunlight,,top 30
+Q046,association,seed,soil,,top 40
+Q047,association,root,soil,,top 30
+Q048,association,garden,vegetable,,top 30
+Q049,association,greenhouse,plant,,top 30
+Q050,association,irrigation,water,,top 15
+Q051,association,grain,storage,,top 40
+Q052,association,wheat,flour,,top 15
+Q053,association,bread,flour,,top 15
+Q054,association,dough,yeast,,top 20
+Q055,association,butter,milk,,top 15
+Q056,association,cheese,milk,,top 15
+Q057,association,cake,sugar,,top 20
+Q058,association,tomato,soup,,top 40
+Q059,association,corn,field,,top 40
+Q060,association,coffee,bean,,top 20
+Q061,association,cocoa,chocolate,,top 15
+Q062,association,sugar,cane,,top 15
+Q063,association,cotton,fiber,,top 15
+Q064,association,potato,soil,,top 50
+Q065,association,carrot,root,,top 30
+Q066,association,rice,water,,top 40
+Q067,association,mosquito,disease,,top 20
+Q068,association,mosquito,water,,top 40
+Q069,association,insect,flower,,top 50
+Q070,association,worm,soil,,top 20
+Q071,similarity,salmon,trout,,top 10
+Q072,similarity,fish,salmon,,top 15
+Q073,similarity,shrimp,fish,,top 30
+Q074,similarity,cow,bull,,top 15
+Q075,similarity,goat,sheep,,top 15
+Q076,similarity,chicken,turkey,,top 15
+Q077,similarity,duck,chicken,,top 30
+Q078,similarity,hen,chicken,,top 10
+Q079,similarity,calf,cow,,top 15
+Q080,similarity,lamb,sheep,,top 15
+Q081,similarity,hog,pig,,top 10
+Q082,similarity,bee,ant,,top 40
+Q083,similarity,moth,beetle,,top 40
+Q084,similarity,wheat,rye,,top 10
+Q085,similarity,wheat,rice,,top 20
+Q086,similarity,corn,wheat,,top 20
+Q087,similarity,grain,cereal,,top 15
+Q088,similarity,bean,pea,,top 15
+Q089,similarity,carrot,potato,,top 30
+Q090,similarity,cabbage,onion,,top 30
+Q091,similarity,apple,grape,,top 30
+Q092,similarity,berry,grape,,top 40
+Q093,similarity,banana,apple,,top 30
+Q094,similarity,tea,coffee,,top 10
+Q095,similarity,milk,juice,,top 40
+Q096,similarity,cheese,butter,,top 20
+Q097,similarity,cake,bread,,top 20
+Q098,similarity,pork,beef,,top 10
+Q099,similarity,meat,poultry,,top 20
+Q100,similarity,river,stream,,top 10
+Q101,similarity,pond,reservoir,,top 30
+Q102,similarity,rain,snow,,top 30
+Q103,similarity,rain,rainfall,,top 10
+Q104,similarity,winter,autumn,,top 15
+Q105,similarity,summer,spring,,top 15
+Q106,similarity,hill,mountain,,top 20
+Q107,similarity,clay,sand,,top 15
+Q108,similarity,gravel,sand,,top 15
+Q109,similarity,meadow,grass,,top 20
+Q110,similarity,forest,woodland,,top 20
+Q111,direction,fish,shrimp,water,B - water
+Q112,direction,fish,barn,pond,B - pond
+Q113,direction,shrimp,soil,water,B - water
+Q114,direction,salmon,field,river,B - river
+Q115,direction,duck,pond,desert,A - pond
+Q116,direction,bee,milk,honey,B - honey
+Q117,direction,cow,milk,honey,A - milk
+Q118,direction,sheep,egg,wool,B - wool
+Q119,direction,tractor,field,vineyard,A - field
+Q120,direction,hay,barn,river,A - barn
+Q121,direction,calf,cattle,poultry,A - cattle
+Q122,direction,goat,egg,milk,B - milk
+Q123,direction,butter,fruit,dairy,B - dairy
+Q124,direction,bread,wheat,rice,A - wheat
+Q125,direction,flour,meat,grain,B - grain
+Q126,direction,wine,apple,grape,B - grape
+Q127,direction,chocolate,cocoa,coffee,A - cocoa
+Q128,direction,apple,orchard,vineyard,A - orchard
+Q129,direction,tomato,forest,garden,B - garden
+Q130,direction,leaf,tree,grass,A - tree
+Q131,direction,root,soil,sunlight,A - soil
+Q132,direction,flower,bee,cattle,A - bee
+Q133,direction,flood,rain,drought,A - rain
+Q134,direction,snow,winter,summer,A - winter
+Q135,direction,sand,desert,forest,A - desert
+Q136,direction,salmon,shrimp,fish,B - fish
+Q137,direction,lamb,sheep,goat,A - sheep
+Q138,direction,egg,duck,hen,B - hen
+Q139,direction,cheese,butter,milk,B - milk
+Q140,direction,timber,orchard,forest,B - forest

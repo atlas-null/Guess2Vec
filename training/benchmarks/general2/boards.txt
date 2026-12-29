@@ -1,0 +1,12 @@
+dev|orchard|half|sweet sour soft hard - tree|apple lemon grape peach banana
+dev|sewing|full|cotton wool soft hard needle thread|shirt sweater fabric button pin
+dev|plumbing|half|hot cold kitchen bathroom - water|sink shower pipe toilet tap
+dev|masonry|full|wood stone floor roof inside outside|brick tile chimney wall ceiling
+dev|rowing|half|land water wind engine - boat|canoe ship sail anchor oar
+dev|lighting|full|day night fire electricity dark bright|sun moon candle lamp bulb
+eval|theater|half|comedy drama music dance - stage|actor audience costume theater play
+eval|pollination|full|plant animal wing leg flower fruit|bee butterfly pollen honey tree
+eval|navigation|half|north south east west - map|compass equator latitude longitude pole
+eval|railway|full|road rail passenger cargo steam electric|train truck car locomotive station
+eval|anatomy_joints|half|hand foot bone muscle - joint|wrist ankle knee elbow shoulder
+eval|kitchenware|full|hot cold food drink metal glass|cup knife fork plate kettle

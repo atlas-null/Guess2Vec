@@ -1,6 +1,6 @@
 # Guess2Vec | Puzzle handoff for Claude
 
-> **Superseded scoring.** This guide describes the Gen 4 package and its preview formula. The current model is **hybrid-4.1** (`models/agriculture/hybrid-4.1/`, see its `README.md`), which adds hub correction and sentence association. The vocabulary, phrase and export advice below still applies.
+> **Historical two-clue game.** Use [GAME.md](../GAME.md) and the [Gen 5.4 playtest guide](handoff54/README.md) for Constellation. See [General 0](GENERAL.md) for upcoming training.
 
 You’re helping the frontend developer build puzzles for a static SvelteKit game. Each round shows two clue words (the **bounds**). Players guess a word or phrase that connects them. Multiple answers can be good. The frontend developer owns puzzle selection, scoring, vocabulary, visual design and difficulty.
 

@@ -1,0 +1,4 @@
+dev|material|stainless_steel metal cloth|sweet_potato vegetable dessert|palm_oil plant hand|natural_gas fuel flower|fossil_fuel energy dinosaur|organic_matter soil computer
+dev|place|parking_lot car garden|bus_stop passenger train|convenience_store shop school|traffic_light road ocean|high_school student mountain|urban_area city farm
+eval|science|black_hole gravity tunnel|radio_wave signal beach|water_vapor gas rock|carbon_dioxide gas metal|blood_vessel heart ship|spinal_cord spine rope
+eval|life|sea_lion seal tiger|polar_bear ice desert|coral_reef ocean mountain|fairy_tale story tail|operating_system computer hospital|remote_control television steering

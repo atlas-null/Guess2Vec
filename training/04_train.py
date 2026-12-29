@@ -1,4 +1,4 @@
-"""Train a fresh Skip-gram model from a completed token selection."""
+"""Train a fresh Skip-gram or CBOW model from a completed token selection."""
 import argparse
 import json
 import logging
@@ -30,7 +30,7 @@ def build_vocabulary(model, sentences, manifest, dictionary, min_docs):
     model.build_vocab(sentences, trim_rule=trim)
 
 
-def train(args):
+def train(args, *, prepared=None):
     source = corpus.selection_dir(args.corpus, args.selection) / "manifest.json"
     manifest = json.loads(source.read_text())
     if (manifest["corpus"], manifest["selection"]) != (args.corpus, args.selection):
@@ -43,7 +43,7 @@ def train(args):
     settings = {key: getattr(args, key) for key in WORD2VEC_DEFAULTS}
     default_count, min_docs = evidence.thresholds(manifest)
     settings["min_count"] = args.min_count or default_count
-    settings.update(sg=1, hs=0)
+    settings.update(sg=int(not args.cbow), hs=0)
     start = perf_counter()
     sentences = corpus.Sentences(manifest)
     dictionary = None
@@ -52,7 +52,14 @@ def train(args):
         dictionary = json.loads(source.with_name("phrases.json").read_text())
         sentences = PhraseSentences(manifest, dictionary)
     model = Word2Vec(**settings)
-    build_vocabulary(model, sentences, manifest, dictionary, min_docs)
+    if prepared is None:
+        build_vocabulary(model, sentences, manifest, dictionary, min_docs)
+    else:
+        digest, sentences, documents = prepared
+        if digest != corpus.digest([manifest, dictionary]):
+            raise ValueError("Prepared sentences do not match the requested training set")
+        model.build_vocab(sentences, trim_rule=lambda k, n, m:
+                          RULE_DEFAULT if documents[k] >= min_docs else RULE_DISCARD)
     vocab_end = perf_counter()
     if len(model.wv) < 2:
         raise ValueError("Vocabulary too small. Add articles or reduce --min-count.")
@@ -85,6 +92,7 @@ def parse_args(argv=None):
     parser.add_argument("--corpus", choices=CORPORA, required=True)
     parser.add_argument("--selection", type=corpus.label, required=True)
     parser.add_argument("--run-id", type=corpus.label, required=True)
+    parser.add_argument("--cbow", action="store_true", help="Use CBOW instead of Skip-gram")
     parser.add_argument("--phrases", action="store_true", help="Merge detected concepts before training")
     for key, default in WORD2VEC_DEFAULTS.items():
         if key == "min_count":

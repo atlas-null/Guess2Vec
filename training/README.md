@@ -1,12 +1,21 @@
 # Guess2Vec training notes
 
-**Current stage — generation four.** The phrase-aware agriculture model trained on 1,000 articles and learned 17,833 embeddings, including 4,015 phrases. See [offline expansion](#offline-agriculture-expansion).
+**Next project — General 0.** Start with the [next chat checklist](NEXT_CHAT.md) and [balanced corpus plan](GENERAL.md). Agriculture experiments through 5.5 are complete. See the [Constellation results](CONSTELLATION.md) and [preferred 5.4 playtest package](handoff54/README.md).
 
-**For the frontend developer and Claude** — start with the [puzzle handoff](CLAUDE_PUZZLES.md). The training side supplies full embeddings and provenance. The frontend developer decides which clues, single words, phrases, scores and visualizations make a good game. The [pipeline guide](../PIPELINE.md) outlines the proposed export format.
+## Agriculture history
 
-Only agriculture has been trained. The general model is a future comparison. Generation 0's two models were a word-only baseline and a phrase-aware agriculture model trained on the same seeds. Generations 1–4 use the phrase-aware variant.
+### Generation 5 training
 
-## Current handoff
+`train_gen5.py` combined the 1,000 Gen 4.1 IDs with the 500 in `data/agriculture/retrieval/gen004-categories/selected.csv`. All 1,500 passed. Membership and preparation timings live in `data/agriculture/generations/clean-gen005/`. The tokenizer reused 1,000 format 6 records, processed 500 additions and recomputed unsupported stems and phrases on the combined corpus. Training started fresh with Gen 4.1 settings, without the Gen 4.2 spelling mapping or frontend restrictions. No next-round retrieval ran.
+
+The run retained 2,861,173 words in 131,463 sentences. Ten passes over 2,802,805 merged tokens took 98.5 seconds and yielded 12,805 vectors including 1,482 two-word and 59 three-word phrases. Run `python train_gen5.py --verify-only` from training/ in the project environment to recheck the model and refresh `data/agriculture/tokens/clean-gen005/vocabulary.csv`. The Gen 4.1 column is blank for words without a previous vector. The Gen 5 count includes terms below threshold.
+
+
+For frontend work use the [Constellation handoff](handoff54/README.md). The frontend developer controls playable vocabulary, filters and difficulty. The [two-clue guide](CLAUDE_PUZZLES.md) covers the earlier game.
+
+## Generation 5.1 export history
+
+The checked-in game uses 65% semantic and 35% sentence association per `static/data/meta.json`. The historical bundle description below records a different scoring mix.
 
 **hybrid-5.1** supersedes hybrid-4.1 and the Gen 4 preview formula. The bundle lives at `models/agriculture/hybrid-5.1/` (git-ignored); see its `README.md`. It ships normalized Gen 5.1 vectors, hub values, a sentence-association matrix from 130,635 Gen 5.1 sentences (1,500 articles), spelling aliases, a dependency-free scorer, and a `model/` folder with the Gensim model, POS counts and key sources. Weights changed to 55% semantic and 45% context. Run `node check.mjs` inside it to verify the 60 expected top tens. The game export reads it:
 
@@ -30,7 +39,7 @@ Each row represents a fresh Skip-gram run on the cumulative agriculture set. Wor
 
 Generation 4 reused 700 tokenized articles, added 300 and trained on 1,825,398 tokens per epoch after merging phrases. Of 5,083 detected phrases, 4,015 earned embeddings. The full run took 301.4 seconds, including 100.5 seconds to read candidate articles and index seed text, 31.4 seconds for sense comparison and 34.9 seconds for ranking. The earlier reranking of Generation 3 took a separate 172 seconds.
 
-### Generation 5 is pending
+### Original title-only proposal for Generation 5
 
 Doubling the expanded-title budget from 3,000 to 6,000 raised Generation 3's eligible additions from 196 to 315. This filled all 300 places for Generation 4. The same strategy now leaves a shortfall.
 
@@ -40,7 +49,7 @@ Doubling the expanded-title budget from 3,000 to 6,000 raised Generation 3's eli
 | Expanded titles | 6,000 | 78 |
 | Total | 13,734 | 130 |
 
-The proposal would produce **1,130 articles**, 370 short of the 1,500 target. Review `data/agriculture/generations/pos-gen004/ranking.csv` and `proposed.json` before advancing. One experiment to consider is using unseen IDs from the category cache as additional candidates under the existing relevance checks. Today the cache only affects ranking. No Generation 5 model has been trained.
+The original title-only search was 370 short of the target. The separate category search below supplied the remaining candidates. The final selection includes 52 exact matches, 75 expanded titles and 373 category pages.
 
 ## What works today
 
@@ -96,26 +105,9 @@ The initial benchmark used an Intel Core i5-10310U with four cores and eight log
 
 Four workers reached about 88% of the best throughput. Start with four for everyday use and try eight for unattended runs. These are short measurements from before the cleaner gained trailing-section removal. Total time includes sampling, cleaning and model loading. For measurements that include persistent storage and training, see the generation history above.
 
-## Proposed training runs
+## General training plan
 
-Counts are cumulative targets **after cleaning**. We'll reuse processed articles as each sample grows and train fresh models to compare corpus sizes fairly.
-
-| Stage | Agriculture | General | What we'll check |
-|---|---:|---:|---|
-| Smoke test | 1,000 | 1,000 | Can the pipeline produce and reload a model? |
-| Pilot | 5,000 | 50,000 | Do familiar words have sensible neighbors? |
-| Intermediate | 15,000 | 150,000 | How do model settings affect vocabulary and associations? |
-| Game candidate | 30,000–50,000 | 300,000 | Do the models produce intuitive, varied puzzles? |
-
-Agriculture targets depend on how many relevant articles we find. We'll stop at the available set if it's smaller. We'll consider expanding the general sample to 500,000–1,000,000 only if evaluation shows a reason to do so.
-
-The current configuration uses Skip-gram, 150 dimensions, a context window of five, a minimum frequency of five and ten passes over the corpus. Record actual token counts alongside article counts because article lengths vary.
-
-## Next decisions
-
-- Review the Generation 5 shortfall and test article discovery changes independently of scoring changes.
-- Ask the frontend developer to compare plausible guesses with actual rankings. Track phrase coverage, ambiguous keys, unexpected results and how many pairs survive review.
-- Evaluate future models against the same reviewed examples. Larger vocabularies alone do not demonstrate improved gameplay.
+Follow [General 0](GENERAL.md) for selection and cumulative milestones. Begin with 1,000 cleaned articles across 20 subjects and draft the placement benchmark. General currently defaults to five occurrences in one document. Implement and verify the proposed ten occurrences across at least three documents before the baseline run.
 
 ## Reproduce the checks
 
@@ -163,7 +155,7 @@ From `training/` with the environment active, use these commands one at a time.
 | `python expand.py 0` | Process seeds, train both model variants and rank candidates for generation one. |
 | `python expand.py 1` | Accept the previous proposal, reuse processed articles, train the cumulative phrase model and propose the next batch. |
 
-Generations 0 through 4 have run locally. Inspect `data/agriculture/generations/pos-gen004/ranking.csv` before using `python expand.py 5`. Avoid regenerating earlier proposals once a later generation has accepted them. Remove any unwanted ID entries from `proposed.json` before starting the next round. Rerunning the previous round regenerates its proposal. Saved membership is fixed once a generation starts. The default additions are 100, 200, 300, 300 and then 500 per round. Override with `--add N` when generating a proposal. Thresholds can leave a batch short.
+Generations 0 through 4 have run locally. Generation 5 uses the separate train_gen5.py workflow. The legacy expand.py 5 command would select only 130 additions. Avoid regenerating earlier proposals once a later generation has accepted them. Remove any unwanted ID entries from `proposed.json` before starting the next round. Rerunning the previous round regenerates its proposal. Saved membership is fixed once a generation starts. The default additions are 100, 200, 300, 300 and then 500 per round. Override with `--add N` when generating a proposal. Thresholds can leave a batch short.
 
 ### How a phrase earns a vector
 
@@ -297,3 +289,31 @@ Context raised hits from 12 to 26 on the additional 40 pairs for Gen 4.1 and fro
 ## Hybrid scoring handoff
 
 Run `OPENBLAS_NUM_THREADS=1 python scoring_benchmark.py --sweep` then `OPENBLAS_NUM_THREADS=1 python export_hybrid.py` from training/ with the environment active. Verify with `node models/agriculture/hybrid-4.1/check.mjs`. The [frontend guide](handoff/README.md) ships with models/agriculture/hybrid-4.1.zip. The sweep uses 65% semantic and 35% context, no support bonus, and hub multipliers 0 through 1 in steps of 0.1. Results are in data/agriculture/hub-sweep/. The winner by actions-pool MRR was 4.1 at 0.10. Full correction placed one more target in the top ten but three fewer first.
+
+## Offline Gen 4 candidate review
+
+Run `python retrieve_candidates.py` from training/ to rerank the original 130 eligible title hits together with unseen IDs from the local agriculture category cache. This uses the frozen pos-gen004 review and writes only to data/agriculture/retrieval/gen004-categories/. It preserves previous rejections. Category-only pages pass the same structural, topical and seed relevance checks but have no source term, so receive zero title priority and no sense score. The category bonus, novelty and topic balancing still apply.
+
+The run found 1,608 eligible category pages out of 13,954 new IDs. The proposed 500 include 52 exact, 75 expanded and 373 category pages. Review selected.csv for topic drift and reserves.csv for 1,238 alternates sorted by seed relevance. Topic labels are approximate. These results are separate from the generation pipeline. Running expand.py 5 would still use the old 130.
+
+Optional `python retrieval_titles.py` compares all three models using the original 11,255 source terms. It also generates a broader Gen 4 title backlog in new_titles.json. These titles have not been screened as a separate batch and can overlap the category results. Deduplicate against review.json before any further screening. The comparison measures vector coverage and overlap with old hits, not independent precision.
+
+### Gen 5 hybrid benchmark and vocabulary review
+
+Run `OPENBLAS_NUM_THREADS=1 python benchmark_gen5.py` from training/ in the project environment. Results live in data/agriculture/benchmark-gen5/. The first stage reproduces all 60 shipped top tens. The next three stages use 4,717 labels eligible in both generations. Switch vectors first (including their hub values), then switch sentence evidence. Finally expand to Gen 5's 6,181 eligible labels. Gen 5 evidence applies the handoff spelling aliases before merging the canonicalized Gen 5 dictionary. The extra playtest cuts were unavailable. The low-count threshold uses each evidence source's own merged counts, so corpus size affects that metric.
+
+On 60 pairs, handoff and full Gen 5 each placed 17 targets first and 39 in the top ten. MRR was 0.40564 and 0.41000 respectively. Gen 5 vectors with the old evidence reached 0.42366 on the shared pool. Six targets were ineligible throughout. The benchmark is exploratory. Review comparison.csv, pool_changes.csv, surface_review.csv (includes legitimate inflections) and phrase_review.csv before updating the handoff.
+
+### Gen 5.1 similarity experiment
+
+`train_gen51.py` built a separate format 7 cache and clean-gen005-1 selection from the frozen Gen 5 manifest. All 1,500 IDs and training parameters stayed fixed. This run corrected eight ambiguous lemma mappings using corpus spelling frequencies, kept the first occurrence of repeated lowercase token sequences with at least eight words (828 repeats removed), and screened phrase boundaries. The duplicate signature uses blank markers for nonwords, so sentences differing only in numbers or punctuation types may collapse. Unique sentences from a dominant article retain full weight. The manifest lists the repairs. The generation folder records duplicate counts and boundary exclusions. Phrases followed by one noun in at least 80% of matches or preceded by a repeated word and adposition at that rate were excluded from merging. This test runs before overlap resolution. Yellow dwarf still survives. No topic or clue combination filters were added.
+
+The model has 12,754 vectors including 1,532 phrases and 58 triples. Training took 92.9 seconds. Run `OPENBLAS_NUM_THREADS=1 python benchmark_gen51.py` from training/ with the environment active. See data/agriculture/benchmark-gen5.1/ for the paired results. The handoff remains unchanged. At 35% context, Gen 5.1 had 19 firsts and 39 top-ten hits versus 17 and 39 on Gen 5. The exploratory 45% context variant had 19 firsts and 40 top-ten hits. All variants used 10% hub correction. Six of 60 targets were ineligible. These are single training runs on familiar evaluation pairs.
+
+### Gen 5.1 frontend export
+
+The [Gen 5.1 handoff guide](handoff51/README.md) describes the 55/45 release. Rebuild with `OPENBLAS_NUM_THREADS=1 python export_gen51.py` after running `python benchmark_gen51.py --sweep`. The exporter verifies the extracted archive before publishing locally to `models/agriculture/hybrid-5.1.zip`. The older hybrid-4.1 archive is preserved.
+
+## General 2C frontend package
+
+See the [integration and scoring guide](handoff2c/README.md) and [comparison](benchmarks/general2/results.md). From training/ with the local 2C model and native benchmark files, run `.venv/bin/python export_general2c.py`. It checks the precomputed scores and tests the extracted ZIP with Node 26 before publishing `models/general/constellation-general-2c.zip`. Share that ignored archive separately. The exporter leaves static/data/ unchanged.

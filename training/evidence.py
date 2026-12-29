@@ -7,10 +7,16 @@ import phrases
 
 def support(manifest, dictionary):
     counts, documents, peak = Counter(), Counter(), Counter()
-    for row in corpus.rows(manifest, ["words", "pos", "surfaces"]):
+    merged = manifest.get("settings", {}).get("premerged", False)
+    if merged and dictionary is not None and corpus.digest(dictionary) != manifest["settings"]["dictionary"]:
+        raise ValueError("Cannot change the dictionary for premerged tokens")
+    fields = ["words"] if merged else ["words","pos","surfaces"]
+    for row in corpus.rows(manifest, fields):
         local = Counter()
-        for words, tags, raw in zip(row["words"], row["pos"], row["surfaces"], strict=True):
-            local.update(phrases.merge(words, tags, raw, dictionary) if dictionary else words)
+        for i,words in enumerate(row["words"]):
+            if dictionary and not merged:
+                words = phrases.merge(words,row["pos"][i],row["surfaces"][i],dictionary)
+            local.update(words)
         counts.update(local)
         documents.update(local.keys())
         for key, n in local.items():
@@ -19,6 +25,9 @@ def support(manifest, dictionary):
 
 
 def thresholds(manifest):
+    if manifest["corpus"] == "general" and "support" in manifest.get("settings", {}):
+        policy = manifest["settings"]["support"]
+        return policy["occurrences"], policy["documents"]
     if manifest["corpus"] == "agriculture" and manifest["settings"].get("format_version", 0) >= 6:
         return 10, min(3, manifest["counts"]["kept"])
     return 5, 1
