@@ -1173,7 +1173,6 @@
         gap: 1.25rem;
         background: rgb(0 0 0 / 0.35);
         backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
     }
     .start a,
     .start button {
