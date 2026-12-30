@@ -86,7 +86,13 @@
         box-shadow: 0 8px 25px rgba(0,0,0,0.4);
     }
 
-    .name { margin: 0 0 0.5rem; }
+    .name {
+        margin: 0 0 0.5rem;
+        transition: color 0.2s;
+    }
+    .name:hover {
+        color: var(--accent-text);
+    }
     .info { margin-bottom: 2rem; }
 
     .socials {

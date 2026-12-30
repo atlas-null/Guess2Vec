@@ -55,6 +55,14 @@
             <p class="line dim">{status}</p>
         {/if}
     </aside>
+    <!-- drag hint, bottom left: four small arrows with a caption off their top-right corner -->
+    <div class={['drag-hint', { faded: hintFaded }]} aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="104" height="104">
+            <!-- four straight, sharp-cornered arrows with an open gap in the middle -->
+            <path d="M24 15 V3 M19 8 L24 3 L29 8 M24 33 V45 M19 40 L24 45 L29 40 M15 24 H3 M8 19 L3 24 L8 29 M33 24 H45 M40 19 L45 24 L40 29" />
+        </svg>
+        <span>DRAG TO ROTATE</span>
+    </div>
     <div class="menu">
         {#if webglFailed}
             <p>This game needs WebGL. Try turning on hardware acceleration or using another browser.</p>
@@ -169,6 +177,12 @@
     /** @type {HTMLDivElement} */
     let container;
     let webglFailed = $state(false);
+
+    // drag hint: fades out HINT_DELAY ms after the player first grabs the world (fade length is in the CSS)
+    const HINT_DELAY = 5000;
+    let hintFaded = $state(false);
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let hintTimer;
 
     // the start screen covers the page until Play; once passed it stays gone until a full reload
     let showStart = $state(!startPassed);
@@ -779,6 +793,8 @@
         }
         if (hit?.kind === 'word') selected = hit.k;
         dragPointer = e.pointerId;
+        // the first press that grabs the world starts the drag hint's countdown to fade out
+        if (!hintTimer) hintTimer = setTimeout(() => (hintFaded = true), HINT_DELAY);
         canvas.setPointerCapture(e.pointerId);
         spin.set(0, 0, 0); // grabbing it stops any spin or settling
         motion = 'idle';
@@ -946,6 +962,7 @@
 
       return () => {
         disposed = true;
+        clearTimeout(hintTimer);
         renderer.setAnimationLoop(null);
         resizeObserver.disconnect();
         canvas.removeEventListener('pointerdown', onPointerDown);
@@ -1064,8 +1081,8 @@
     /* small guess card, top right */
     .panel {
         position: absolute;
-        top: 1rem;
-        right: 1rem;
+        top: 3rem;
+        right: 3.5rem;
         z-index: 2;
         min-width: 10rem;
         max-width: 15rem;
@@ -1117,6 +1134,36 @@
         margin: 0.45rem 0 0;
         font-size: 0.7rem;
     }
+    /* drag hint, bottom left */
+    .drag-hint {
+        position: absolute;
+        left: 3.5rem;
+        bottom: 3rem;
+        z-index: 2;
+        pointer-events: none;
+        color: var(--text-dim);
+        transition: opacity 2.5s ease;
+    }
+    .drag-hint.faded {
+        opacity: 0;
+    }
+    .drag-hint svg {
+        display: block;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.4;
+        stroke-linecap: butt;
+        stroke-linejoin: miter;
+    }
+    .drag-hint span {
+        position: absolute;
+        left: 100%;
+        bottom: 100%;
+        margin: 0 0 -1rem -0.9rem;
+        font-size: 1.15rem;
+        letter-spacing: 0.12em;
+        white-space: nowrap;
+    }
     /* the final score, shown once every answer is in */
     .final {
         margin-bottom: 0.7rem;
@@ -1148,6 +1195,18 @@
         }
         .word {
             font-size: 0.95rem;
+        }
+        .drag-hint {
+            left: 0.8rem;
+            bottom: 0.8rem;
+        }
+        .drag-hint svg {
+            width: 68px;
+            height: 68px;
+        }
+        .drag-hint span {
+            margin: 0 0 -0.7rem -0.6rem;
+            font-size: 0.8rem;
         }
         :global(.c-label) {
             font-size: 0.7rem;
