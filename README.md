@@ -111,7 +111,7 @@ On the dev server, `?playtest` replays the release's fixed answer boards and `?s
 The site is hosted on GitHub Pages at `https://<username>.github.io/<repo-name>/`.
 
 - **One-time setup:** in the repo on GitHub, go to **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**.
-- **Deploys are manual for now.** Run the workflow from the **Actions** tab (**Deploy to GitHub Pages → Run workflow**). To deploy on every push to `main`, add `push: branches: [main]` back under `on:` in `.github/workflows/deploy.yml`. The workflow builds the site and publishes the `build/` folder.
+- **Every push to `main` deploys.** The workflow in `.github/workflows/deploy.yml` builds the site and publishes the `build/` folder. It can also be run by hand from the **Actions** tab (**Deploy to GitHub Pages → Run workflow**).
 - **Base path:** GitHub Pages serves the site from `/<repo-name>/`, not the domain root. The workflow sets `BASE_PATH=/<repo-name>`, and `vite.config.ts` passes it to SvelteKit. Local dev and builds leave it unset and run from `/`.
 - **Links and files must respect the base path.** Use `resolve('/about')` from `$app/paths` for links, and `asset('data/rounds.json')` for files in `static/`. A plain `href="/about"` would point at the domain root and break on GitHub Pages.
 - **`static/.nojekyll`** must stay. Without it, GitHub Pages hides SvelteKit's `_app/` folder, which holds the site's scripts and styles.
