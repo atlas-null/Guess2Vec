@@ -1,12 +1,11 @@
-# Manual only while automatic Pages deployments are paused.
+# Builds and deploys the site on every push to main; can also be run by hand from the Actions tab.
 # One-time setup on GitHub: Settings → Pages → Build and deployment → Source: GitHub Actions.
 name: Deploy to GitHub Pages
 
 on:
-  workflow_dispatch:
-
-push:
-  branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch: {}
 
 permissions:
   contents: read
