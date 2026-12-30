@@ -23,11 +23,17 @@
 <style>
     /* equal outer columns keep the logo exactly centered, whatever the side link lengths */
     nav {
+        position: relative;
+        z-index: 10; /* above the pages, so its shadow falls on them */
+        box-sizing: border-box;
+        height: var(--nav-height);
         display: grid;
         grid-template-columns: 1fr auto 1fr;
         align-items: center;
         column-gap: 1.5rem;
-        padding: 1rem 2rem;
+        padding: 0 2rem;
+        background: var(--bg);
+        box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
     }
 
     /* side links sit right next to the logo */
@@ -60,6 +66,21 @@
     }
     .logo:hover {
         border-color: transparent;
+    }
+
+    /* phones: tighter spacing and a smaller logo so all three fit on one line */
+    @media (max-width: 600px) {
+        nav {
+            column-gap: 0.4rem;
+            padding: 0 0.6rem;
+        }
+        nav a {
+            padding: 0.3rem 0.4rem;
+            font-size: 0.85rem;
+        }
+        .logo {
+            font-size: 1.15rem;
+        }
     }
 
 </style>

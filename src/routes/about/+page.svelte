@@ -139,9 +139,10 @@
     <section>
       <h2 class="label" id="data-sets">The Data Sets</h2>
       <p>
-        The data comes from Wikipedia articles with unnecessary details removed, such as
-        hyperlinks, sources, and comments. This leaves plain text that we can train a
-        model on. Names are tagged separately during training and kept out of the game,
+        The data comes from English and Simple English Wikipedia articles, along with
+        short image captions from the COCO data set, with unnecessary details removed,
+        such as hyperlinks, sources, and comments. This leaves plain text that we can
+        train a model on. Names are tagged separately during training and kept out of the game,
         and the words used in the game are limited to common words and short phrases.
       </p>
     </section>
@@ -156,7 +157,7 @@
         Words that are used in similar contexts end up with similar vectors.
       </p>
       <p>
-        The model is trained on the Wikipedia articles. More specifically, it reads
+        The model is trained on this text. More specifically, it reads
         through sentences and, for each word, tries to predict the words that appear near
         it. After each guess, it slightly adjusts the values it assigns to the words, so
         its predictions become more accurate with each pass over the data.
@@ -177,6 +178,14 @@
         TypeScript from SvelteKit's default setup. Vite runs the development server and
         builds the site, and the 3D graphics use Three.js, which renders with WebGL.
         There is no server behind the game, so everything runs in your browser.
+      </p>
+      <p>
+        Text comes from English and Simple English Wikipedia contributors
+        (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>) and
+        the <a href="https://cocodataset.org/dataset/termsofuse.htm">COCO Consortium</a>
+        train2017 captions (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
+        Sound effects are from <a href="https://pixabay.com/sound-effects/">Pixabay</a>, used under the
+        <a href="https://pixabay.com/service/license-summary/">Pixabay Content License</a>.
       </p>
     </section>
   </article>
@@ -266,6 +275,12 @@
   }
 
   /* not enough room beside the article: hide the sidebar and use one column */
+  @media (max-width: 600px) {
+    main {
+      padding: 2rem 1.25rem;
+    }
+  }
+
   @media (max-width: 1280px) {
     main {
       grid-template-columns: minmax(0, 65ch);

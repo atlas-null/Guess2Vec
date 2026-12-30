@@ -7,91 +7,52 @@
     </div>
     <div class="vignette" aria-hidden="true"></div>
     <div class="scene" bind:this={container}></div>
-    <aside class="panel">
-        <h2>Constellation</h2>
-        <p class="hint">
-            Place each word where it belongs between the {half ? 'five' : 'six'} words at the ends of the axes.
-            Pick a word, then drag its arrows (steps of {STEP}).
-        </p>
-        {#if round && data}
-            <ul class="axes-key">
-                {#each round.axes as pair, a (a)}
-                    <li class={['axis-' + AXES[a]]}>
-                        <strong>{AXES[a]}</strong>
-                        {#if pair.neg !== null}
-                            <span>−{data.labels[pair.neg]}</span>
-                        {:else}
-                            <span class="dim">(floor)</span>
-                        {/if}
-                        <span>+{data.labels[pair.pos]}</span>
-                    </li>
-                {/each}
-            </ul>
-            <ol class="words">
-                {#each round.words as w, k (w)}
-                    <li>
-                        <button
-                            type="button"
-                            class={{ selected: k === selected && !finished }}
-                            onclick={() => pickWord(k)}
-                            disabled={finished}
-                        >
-                            <span class="word">{data.labels[w]}</span>
-                            <span class="coords">{placed[k] ? fmtVec(placed[k]) : 'not placed'}</span>
-                        </button>
-                        {#if results[k]}
-                            <span class="result">
-                                {results[k].tier ?? 'Too far'} · +{results[k].points}
-                                <span class="dim">(answer {fmtVec(round.targets[k])})</span>
-                            </span>
-                        {/if}
-                    </li>
-                {/each}
-            </ol>
+    <!-- guess panel: the current word, one button, and the scoring tiers -->
+    <aside class="panel" aria-live="polite">
+        {#if round}
             {#if finished}
-                <p class="theme">Theme: <strong>{data.labels[round.theme]}</strong></p>
-            {/if}
-            <p class="scorebar">
-                {#if finished}<span>Round <strong>{roundPoints}</strong></span>{/if}
-                <span>Total <strong>{total}</strong></span>
-            </p>
-            <div class="actions">
-                {#if finished}
-                    <button type="button" onclick={() => startRound()}>New round</button>
-                {:else}
-                    <button type="button" onclick={submit}>Submit ({placedCount}/{PLOT_WORDS} placed)</button>
-                {/if}
-            </div>
-            <p class="dim tiers">
-                {#each TIERS as t, k (t.name)}{k ? ' · ' : ''}{t.name} ≤{t.maxDist} +{t.points}{/each} · farther +0
-            </p>
-            {#if dev}
-                <section class="dev">
-                    <h3>Dev: remove words</h3>
-                    <form onsubmit={removeWord}>
-                        <input bind:value={devText} placeholder="word to remove" aria-label="Word to remove" />
-                        <button type="submit">Remove</button>
-                    </form>
-                    {#if devMessage}<p class="dim">{devMessage}</p>{/if}
-                    {#if removed.length}
-                        <ul class="removed">
-                            {#each removed as key (key)}
-                                <li>
-                                    <span>{key.replace(/_/g, ' ')}</span>
-                                    <button type="button" onclick={() => restoreWord(key)} aria-label="Put back">×</button>
-                                </li>
-                            {/each}
-                        </ul>
-                        <button type="button" onclick={copyRemoved}>Copy {removed.length} keys</button>
-                        <p class="dim">
-                            Saved in this browser only. To make it permanent, paste the keys into
-                            training/selection/game_exclude.txt and re-export.
+                {#if revealDone}
+                    <!-- once the last answer is in, the panel opens up with the final score and how it was scored -->
+                    <div class="final" transition:slide={{ duration: 350 }}>
+                        <p class="final-label dim">Final score</p>
+                        <p class="score">{roundPoints}</p>
+                        <p class="tiers dim">
+                            {#each TIERS as t, k (t.name)}{k ? ' · ' : ''}≤{t.maxDist} +{t.points}{/each} · quadrant +{QUADRANT_BONUS} · half +{HALF_BONUS}
                         </p>
-                    {/if}
-                </section>
+                        <p class="tiers dim total">Total {total}</p>
+                    </div>
+                {:else}
+                    <p class="line">
+                        <span>Round <strong>{shownPoints}</strong></span>
+                        <span class="dim">{revealed}/{PLOT_WORDS}</span>
+                    </p>
+                {/if}
+                {#if playtest && playtestIndex + 1 >= playtest.length}
+                    <p class="line dim">All {playtest.length} boards done</p>
+                {:else}
+                    <button type="button" class="main" onclick={() => (playtest ? nextPlaytestRound() : startRound())}>
+                        New round
+                    </button>
+                {/if}
+            {:else}
+                <p class="line">
+                    <strong class="word">{label(currentWord)}</strong>
+                    <span class="dim">{shown}/{PLOT_WORDS}</span>
+                </p>
+                {#if shown < PLOT_WORDS}
+                    <button type="button" class="main" onclick={() => { sounds.guess(); dealNext(); }}>Next word</button>
+                {:else}
+                    <button type="button" class="main" onclick={submit}>Submit</button>
+                {/if}
             {/if}
+            {#if playtest}
+                <p class="tiers dim">Board {playtest[playtestIndex].id} · {playtestIndex + 1}/{playtest.length}</p>
+            {:else if import.meta.env.DEV}
+                <p class="tiers dim">Round {round.id}{finished && round.theme ? ` · theme ${label(round.theme)}` : ''}</p>
+            {/if}
+            {#if notice}<p class="tiers dim">{notice}</p>{/if}
         {:else}
-            <p>{status}</p>
+            <p class="line dim">{status}</p>
         {/if}
     </aside>
     <div class="menu">
@@ -118,13 +79,17 @@
 <script>
     import * as THREE from 'three';
     import { onMount } from 'svelte';
+    import { slide } from 'svelte/transition';
     import { asset, resolve } from '$app/paths';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { FontLoader } from 'three/addons/loaders/FontLoader.js';
     import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
     import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-    import { MODEL_VERSION, loadData, lookup, seededRng } from '#lib/game.ts';
-    import { AXES, PLOT_WORDS, STEP, TIERS, randomConstellation, scorePlacement, snap } from '#lib/constellation.ts';
+    import { seededRng } from '#lib/game.ts';
+    import { ROUNDS_VERSION, label, loadRounds } from '#lib/rounds.ts';
+    import { AXES, HALF_BONUS, PLOT_WORDS, QUADRANT_BONUS, STEP, TIERS, scorePlacement, snap } from '#lib/constellation.ts';
+    import { loadPlaytest } from '#lib/playtest.ts';
+    import * as sounds from '#lib/sounds.ts';
 
     // Fira Code glyphs x, y and z converted to three.js typeface JSON (see static/fonts)
     const FONT_URL = asset('fonts/fira-code-xyz.typeface.json');
@@ -161,6 +126,8 @@
     const DOT_RADIUS = 0.025;
     const GIZMO_LENGTH = 0.22; // arrow length at the starting zoom; it keeps its on-screen size when zooming
     const START_DISTANCE = Math.hypot(2, 1.5, 2);
+    /** The camera and the point it looks at are both raised by this much, so the dome sits lower on screen. */
+    const VIEW_LIFT = 0.25;
 
     /**
      * Game coordinates [x, y, z] to a three.js position in the spinning group.
@@ -168,9 +135,6 @@
      * @param {THREE.Vector3} out
      */
     const toThree = (g, out) => out.set(0, 0, 0).addScaledVector(GAME_DIRS[0], g[0]).addScaledVector(GAME_DIRS[1], g[1]).addScaledVector(GAME_DIRS[2], g[2]);
-
-    /** @param {number[]} v */
-    const fmtVec = (v) => `(${v.map((c) => c.toFixed(1)).join(', ')})`;
 
     /**
      * Builds one axis: a line from -1 to 1 and a cone at each end.
@@ -211,99 +175,141 @@
     function play() {
         startPassed = true;
         showStart = false;
+        sounds.startup();
     }
-    let data = $state.raw(/** @type {import('#lib/game.ts').GameData | null} */ (null));
-    let round = $state.raw(/** @type {import('#lib/constellation.ts').Constellation | null} */ (null));
+    /** the precomputed rounds (static/data/rounds.json); one is drawn at random for each new round */
+    let deck = $state.raw(/** @type {import('#lib/rounds.ts').PlayRound[] | null} */ (null));
+    let round = $state.raw(/** @type {import('#lib/rounds.ts').PlayRound | null} */ (null));
     /** the player's position for each word, or null if not placed */
     let placed = $state(/** @type {(import('#lib/constellation.ts').Vec3 | null)[]} */ ([]));
     let selected = $state(-1);
     let finished = $state(false);
     let total = $state(0);
 
-    // Dev tool: shown under `npm run dev`, or on the live site with ?dev in the URL.
-    // Removed words are stored by key (stable across exports) in this browser's localStorage.
-    const DEV_STORE = 'guess2vec-dev-removed';
-    let dev = $state(false);
-    let devText = $state('');
-    let devMessage = $state('');
-    /** keys removed with the dev tool */
-    let removed = $state(/** @type {string[]} */ ([]));
-    const removedIndices = $derived.by(() => {
-      if (!data) return new Set();
-      const d = data;
-      const index = new Map(d.keys.map((k, i) => [k, i]));
-      return new Set(removed.map((k) => index.get(k)).filter((i) => i !== undefined));
-    });
-
-    /** @param {SubmitEvent} e */
-    function removeWord(e) {
-      e.preventDefault();
-      if (!data) return;
-      const i = lookup(data, devText);
-      if (i < 0) {
-        devMessage = `"${devText.trim()}" isn't in the word list.`;
-        return;
-      }
-      const key = data.keys[i];
-      if (removed.includes(key)) {
-        devMessage = `${data.labels[i]} is already removed.`;
-      } else {
-        removed = [...removed, key];
-        localStorage.setItem(DEV_STORE, JSON.stringify(removed));
-        devMessage = `Removed ${data.labels[i]}.`;
-        // if it's in the current round, deal a new one without it
-        if (round && (round.theme === i || round.words.includes(i) || round.axes.some((a) => a.pos === i || a.neg === i))) {
-          startRound();
-          devMessage += ' It was in this round, so a new round was dealt.';
-        }
-      }
-      devText = '';
-    }
-
-    /** @param {string} key */
-    function restoreWord(key) {
-      removed = removed.filter((k) => k !== key);
-      localStorage.setItem(DEV_STORE, JSON.stringify(removed));
-      devMessage = `Put back ${key.replace(/_/g, ' ')}.`;
-    }
-
-    async function copyRemoved() {
-      try {
-        await navigator.clipboard.writeText(removed.join('\n'));
-        devMessage = `Copied ${removed.length} keys.`;
-      } catch {
-        devMessage = 'Copy failed; select the list and copy it by hand.';
-      }
-    }
     let status = $state('Loading…');
-    /** Half-sphere mode: five compass words, no -z, everything at z >= 0. Add ?full to the URL for the whole sphere. */
-    let half = $state(true);
     /** @type {() => number} */
     let rng = Math.random;
 
-    const placedCount = $derived(placed.filter(Boolean).length);
+    // On the dev server every submitted round (generated or playtest) is saved to a CSV before the
+    // answers show. ?playtest plays the release's fixed boards in order instead of generated rounds;
+    // ?playtest=12 starts at the 12th board, otherwise it resumes after the last saved one. The store
+    // key names the rounds version, so a rebuild starts again at board 1.
+    const PLAYTEST_STORE = `guess2vec-playtest-next-${ROUNDS_VERSION}`;
+    let playtest = $state.raw(/** @type {import('#lib/rounds.ts').PlayRound[] | null} */ (null));
+    let playtestIndex = $state(0);
+    const playtestRound = $derived(playtest ? playtest[playtestIndex] : null);
+    let notice = $state('');
+
+    function nextPlaytestRound() {
+      if (!playtest) return;
+      playtestIndex = Math.min(playtestIndex + 1, playtest.length - 1);
+      startRound();
+    }
+
+    // Words are dealt one at a time: `shown` of them are on the board. Each new word starts at the
+    // centre and is selected; any word already shown can still be clicked and moved until Submit.
+    let shown = $state(0);
+    const currentWord = $derived(round && shown > 0 ? round.words[shown - 1] : '');
     const results = $derived(round && finished ? round.targets.map((t, k) => scorePlacement(t, placed[k])) : []);
     const roundPoints = $derived(results.reduce((sum, r) => sum + r.points, 0));
 
-    function startRound() {
-      if (!data) return;
-      round = randomConstellation(data, rng, half, removedIndices);
-      placed = round.words.map(() => null);
-      selected = -1;
-      finished = false;
+    // After Submit the answers fade in one at a time, each with a rising ding; after the last, a
+    // sound for how the round went. `revealed` answers are showing; the round score counts up with them.
+    const REVEAL_GAP = 550; // ms between answers
+    const REVEAL_FADE = 400; // ms for each answer to fade in
+    const GREAT_ROUND = 200; // about the player's top quarter of rounds (playtest CSV, 2026-12-29)
+    const BAD_ROUND = 80; // about the bottom 15%
+    let revealed = $state(0);
+    let revealDone = $state(false);
+    let revealStart = 0;
+    /** @type {ReturnType<typeof setTimeout>[]} */
+    let revealTimers = [];
+    const shownPoints = $derived(results.slice(0, revealed).reduce((sum, r) => sum + r.points, 0));
+
+    function stopReveal() {
+      revealTimers.forEach(clearTimeout);
+      revealTimers = [];
     }
 
-    /** Select word k, putting it at the center first if it isn't placed yet. @param {number} k */
-    function pickWord(k) {
-      if (finished) return;
-      if (!placed[k]) placed[k] = [0, 0, 0];
-      selected = k;
+    function startReveal() {
+      stopReveal();
+      revealed = 0;
+      revealDone = false;
+      revealStart = performance.now();
+      const count = results.length;
+      const points = roundPoints;
+      for (let k = 0; k < count; k++) {
+        revealTimers.push(setTimeout(() => {
+          revealed = k + 1;
+          sounds.plot(k);
+        }, k * REVEAL_GAP));
+      }
+      revealTimers.push(setTimeout(() => {
+        revealDone = true;
+        if (points >= GREAT_ROUND) sounds.great();
+        else if (points >= BAD_ROUND) sounds.ok();
+        else sounds.bad();
+      }, (count - 1) * REVEAL_GAP + 450));
+    }
+
+    function startRound() {
+      stopReveal();
+      revealed = 0;
+      revealDone = false;
+      if (playtest) {
+        round = playtest[playtestIndex];
+        localStorage.setItem(PLAYTEST_STORE, String(playtestIndex));
+      } else if (deck) {
+        round = drawRound(deck);
+      } else {
+        return;
+      }
+      placed = round.words.map(() => null);
+      finished = false;
+      shown = 0;
+      dealNext();
+    }
+
+    // rounds already played in this browser are skipped until the whole deck has been seen
+    const SEEN_STORE = `guess2vec-seen-${ROUNDS_VERSION}`;
+
+    /**
+     * Picks a random round this browser hasn't played yet.
+     * @param {import('#lib/rounds.ts').PlayRound[]} rounds
+     */
+    function drawRound(rounds) {
+      /** @type {Set<string>} */
+      let seen;
+      try {
+        seen = new Set(JSON.parse(localStorage.getItem(SEEN_STORE) ?? '[]'));
+      } catch {
+        seen = new Set();
+      }
+      let fresh = rounds.filter((r) => !seen.has(r.id));
+      if (!fresh.length) {
+        seen.clear();
+        fresh = rounds;
+      }
+      const pick = fresh[Math.floor(rng() * fresh.length)];
+      seen.add(pick.id);
+      localStorage.setItem(SEEN_STORE, JSON.stringify([...seen]));
+      return pick;
+    }
+
+    /** Puts the next word on the board, at the centre, and selects it. */
+    function dealNext() {
+      if (!round || finished || shown >= round.words.length) return;
+      placed[shown] = [0, 0, 0];
+      selected = shown;
+      shown += 1;
     }
 
     function submit() {
       if (finished) return;
+      if (playtest) localStorage.setItem(PLAYTEST_STORE, String(playtestIndex + 1));
       finished = true;
       total += roundPoints;
+      startReveal();
     }
 
     // the game fills the window, so lock page scrolling only while this page is open
@@ -319,8 +325,10 @@
     });
 
     onMount(() => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
+      sounds.preloadSounds(); // download only; nothing plays before a click
+      // the scene fills its container (the window below the nav bar), not the whole window
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
       const fov = 60;
       const near = 0.01; // small so nearby lines aren't clipped when zoomed all the way in
       const far = 100;
@@ -346,25 +354,24 @@
       container.appendChild(labelRenderer.domElement);
 
       const params = new URLSearchParams(location.search);
-      half = !params.has('full');
-      dev = import.meta.env.DEV || params.has('dev');
-      try {
-        removed = JSON.parse(localStorage.getItem(DEV_STORE) ?? '[]');
-      } catch {
-        removed = [];
-      }
       const seed = params.get('seed');
       if (seed !== null) rng = seededRng(Number(seed));
-      // ?v= versions the browser cache: a new model's files never mix with cached old ones
-      const v = `?v=${MODEL_VERSION}`;
-      loadData({
-        meta: asset('data/meta.json') + v,
-        words: asset('data/words.json') + v,
-        vectors: asset('data/vectors.bin') + v,
-        scores: asset('data/scores.bin') + v
-      })
-        .then((d) => {
-          data = d;
+      // ?v= versions the browser cache: a rebuilt rounds file never mixes with a cached old one
+      loadRounds(asset('data/rounds.json') + `?v=${ROUNDS_VERSION}`)
+        .then(async (d) => {
+          deck = d;
+          if (params.has('playtest')) {
+            const rounds = await loadPlaytest();
+            if (rounds) {
+              const asked = Number(params.get('playtest'));
+              const saved = Number(localStorage.getItem(PLAYTEST_STORE) ?? 0);
+              const start = params.get('playtest') ? asked - 1 : saved;
+              playtestIndex = Math.max(0, Math.min(rounds.length - 1, Number.isFinite(start) ? start : 0));
+              playtest = rounds;
+            } else {
+              notice = 'Playtest boards need the dev server (npm run dev) and the constellation-general-2c release folder.';
+            }
+          }
           startRound();
         })
         .catch((err) => {
@@ -373,7 +380,7 @@
         });
 
       const camera = new THREE.PerspectiveCamera(fov, w / h, near, far);
-      camera.position.set(2, 1.5, 2);
+      camera.position.set(2, 1.5 + VIEW_LIFT, 2);
 
       const scene = new THREE.Scene();
 
@@ -391,19 +398,16 @@
       const grid = circularGrid(AXIS_LENGTH, 10, 0x888888, 0x444444);
       world.add(grid.lines);
 
-      // faint glass sphere with the grid's radius; depthWrite off so the axes and grid stay visible through it
-      // half-sphere mode: only the dome above the grid (polar angle 0 to 90°)
-      const sphereGeo = half
-        ? new THREE.SphereGeometry(AXIS_LENGTH, 64, 16, 0, 2 * Math.PI, 0, Math.PI / 2)
-        : new THREE.SphereGeometry(AXIS_LENGTH, 64, 32);
+      // faint glass dome with the grid's radius (polar angle 0 to 90°, nothing below the grid);
+      // depthWrite off so the axes and grid stay visible through it
+      const domeGeo = new THREE.SphereGeometry(AXIS_LENGTH, 64, 16, 0, 2 * Math.PI, 0, Math.PI / 2);
       const sphereMat = new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
         opacity: 0.02,
         depthWrite: false
       });
-      const sphere = new THREE.Mesh(sphereGeo, sphereMat);
-      world.add(sphere);
+      world.add(new THREE.Mesh(domeGeo, sphereMat));
 
       // every axis part uses the light gray from global.css
       const axisColor = new THREE.Color(
@@ -420,8 +424,8 @@
         ['y', new THREE.Vector3(1, 0, 0)],
         ['z', new THREE.Vector3(0, 1, 0)],
       ];
-      // in half-sphere mode the vertical axis only runs up from the grid
-      const axes = axisDefs.map(([, dir]) => makeAxis(dir, lineMat, coneMat, coneGeo, !(half && dir.y > 0.5)));
+      // the vertical axis only runs up from the grid
+      const axes = axisDefs.map(([, dir]) => makeAxis(dir, lineMat, coneMat, coneGeo, dir.y < 0.5));
       for (const axis of axes) world.add(axis.group);
 
       /** @type {THREE.Mesh[]} */
@@ -477,7 +481,7 @@
       const css = getComputedStyle(document.documentElement);
       const textColor = new THREE.Color(css.getPropertyValue('--text').trim());
       const accentColor = new THREE.Color(css.getPropertyValue('--accent-hover').trim());
-      const answerColor = new THREE.Color(css.getPropertyValue('--accent-text').trim());
+      const answerColor = new THREE.Color(css.getPropertyValue('--accent-hover').trim()); // model answers: accent red
 
       /** @param {string} className */
       const makeLabel = (className) => {
@@ -506,9 +510,9 @@
       const hiddenMat = new THREE.MeshBasicMaterial({ visible: false });
       const dotMat = new THREE.MeshBasicMaterial({ color: textColor });
       const selectedMat = new THREE.MeshBasicMaterial({ color: accentColor });
-      const answerMat = new THREE.MeshBasicMaterial({ color: answerColor });
+      const answerMat = new THREE.MeshBasicMaterial({ color: answerColor, transparent: true });
       const dropMat = new THREE.LineBasicMaterial({ color: textColor, transparent: true, opacity: 0.3 });
-      const linkMat = new THREE.LineBasicMaterial({ color: answerColor });
+      const linkMat = new THREE.LineBasicMaterial({ color: answerColor, transparent: true });
       const answerDropMat = new THREE.LineBasicMaterial({ color: answerColor, transparent: true, opacity: 0.35 });
 
       /** A two-point line whose ends can be moved every frame. @param {THREE.Material} mat */
@@ -537,12 +541,21 @@
         const label = makeLabel('word');
         label.obj.center.set(0.5, 1); // label sits above the dot
         dot.add(label.obj);
-        const answer = new THREE.Mesh(dotGeo, answerMat);
+        // each slot has its own answer materials so the answers can fade in one at a time
+        const slotAnswerMat = answerMat.clone();
+        const slotLinkMat = linkMat.clone();
+        const slotAnswerDropMat = answerDropMat.clone();
+        const answer = new THREE.Mesh(dotGeo, slotAnswerMat);
         const answerLabel = makeLabel('answer');
         answerLabel.obj.center.set(0.5, 0); // below its dot, so it doesn't cover the player's label
         answer.add(answerLabel.obj);
         world.add(dot, answer);
-        return { dot, hit, label, answer, answerLabel, drop: makeSegment(dropMat), link: makeSegment(linkMat), answerDrop: makeSegment(answerDropMat) };
+        return {
+          dot, hit, label, answer, answerLabel,
+          drop: makeSegment(dropMat), link: makeSegment(slotLinkMat),
+          answerDrop: makeSegment(slotAnswerDropMat),
+          answerMat: slotAnswerMat, linkMat: slotLinkMat, answerDropMat: slotAnswerDropMat
+        };
       });
 
       // move gizmo: +x, +y and +z arrows on the selected word
@@ -580,13 +593,12 @@
       /** Copies the game state onto the scene; runs every frame. */
       const syncScene = () => {
         const r = round;
-        if (!r || !data) return;
-        const labels = data.labels;
+        if (!r) return;
         for (const c of compass) {
           const pair = r.axes[c.axis];
           const word = c.sign > 0 ? pair.pos : pair.neg;
-          c.obj.visible = word !== null; // the half-sphere's z has no - end
-          if (word !== null) setText(c.el, labels[word]);
+          c.obj.visible = word !== null; // z has no - end
+          if (word !== null) setText(c.el, label(word));
         }
         slots.forEach((slot, k) => {
           const p = placed[k];
@@ -598,16 +610,25 @@
           }
           const isSelected = k === selected && !finished;
           slot.dot.material = isSelected ? selectedMat : dotMat;
-          setText(slot.label.el, labels[r.words[k]]);
+          setText(slot.label.el, label(r.words[k]));
           slot.label.el.classList.toggle('selected', isSelected);
-          slot.answer.visible = finished;
-          slot.link.visible = finished && !!p;
-          slot.answerDrop.visible = finished;
-          if (finished) {
+          // answers fade in one at a time after Submit
+          const shownAnswer = finished && k < revealed;
+          const fade = shownAnswer ? Math.min(1, Math.max(0, (performance.now() - revealStart - k * REVEAL_GAP) / REVEAL_FADE)) : 0;
+          slot.answer.visible = shownAnswer;
+          slot.link.visible = shownAnswer && !!p;
+          slot.answerDrop.visible = shownAnswer;
+          slot.answerMat.opacity = fade;
+          slot.linkMat.opacity = fade;
+          slot.answerDropMat.opacity = 0.35 * fade;
+          slot.answerLabel.el.style.opacity = String(fade);
+          slot.answer.scale.setScalar(0.4 + 0.6 * fade);
+          if (shownAnswer) {
             toThree(r.targets[k], slot.answer.position);
             // line down to the floor, like the player's dots have
             setSegment(slot.answerDrop, slot.answer.position, v2.copy(slot.answer.position).setY(0));
-            setText(slot.answerLabel.el, labels[r.words[k]]);
+            // the answer's label carries the points, so the panel can stay small
+            setText(slot.answerLabel.el, `${label(r.words[k])} +${scorePlacement(r.targets[k], p).points}`);
             if (p) setSegment(slot.link, slot.dot.position, slot.answer.position);
           }
         });
@@ -626,7 +647,20 @@
       controls.enableRotate = false;
       controls.enablePan = false;
       controls.minDistance = MIN_ZOOM;
-      controls.maxDistance = MAX_ZOOM;
+      controls.target.set(0, VIEW_LIFT, 0);
+      controls.update();
+
+      // Portrait screens (phones) are narrower than they are tall, and the field of view is set
+      // vertically, so the sphere would be cut off at the sides. Pull the camera back (and allow
+      // zooming out further) by up to 2.2x on narrow screens so the sphere and compass words fit.
+      let fit = 1;
+      const fitCamera = (/** @type {number} */ aspect) => {
+        const next = aspect < 1 ? Math.min(1 / aspect, 2.2) : 1;
+        camera.position.sub(controls.target).multiplyScalar(next / fit).add(controls.target);
+        controls.maxDistance = MAX_ZOOM * next;
+        fit = next;
+      };
+      fitCamera(w / h);
 
       // Drag rotates the world.
       // - Release while moving (a throw): it coasts, slows down, then settles upright into whichever
@@ -708,7 +742,7 @@
         if (!p) return;
         const along = ((e.clientX - x0) * dx + (e.clientY - y0) * dy) / len2; // world units along the axis
         const next = [p[0], p[1], p[2]];
-        const low = half && axis === 2 ? 0 : -1; // half-sphere: nothing below the grid
+        const low = axis === 2 ? 0 : -1; // half sphere: nothing below the grid
         next[axis] = Math.max(low, Math.min(1, snap(start + along)));
         // stay inside the sphere: back off one step at a time toward the center
         while (Math.hypot(next[0], next[1], next[2]) > 1 + 1e-9) next[axis] = snap(next[axis] - Math.sign(next[axis]) * STEP);
@@ -871,14 +905,18 @@
       canvas.addEventListener('pointercancel', onPointerUp);
 
       const onResize = () => {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (!w || !h) return;
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
+        fitCamera(w / h);
         renderer.setSize(w, h);
         labelRenderer.setSize(w, h);
       };
-      window.addEventListener('resize', onResize);
+      // follows window resizes, phone rotation and the nav bar changing height
+      const resizeObserver = new ResizeObserver(onResize);
+      resizeObserver.observe(container);
 
       const clock = new THREE.Clock();
       // behind the start screen the scene turns slowly counterclockwise (seen from above)
@@ -909,7 +947,7 @@
       return () => {
         disposed = true;
         renderer.setAnimationLoop(null);
-        window.removeEventListener('resize', onResize);
+        resizeObserver.disconnect();
         canvas.removeEventListener('pointerdown', onPointerDown);
         canvas.removeEventListener('pointermove', onPointerMove);
         canvas.removeEventListener('pointerup', onPointerUp);
@@ -923,13 +961,15 @@
         letterMat.dispose();
         grid.geometry.dispose();
         grid.material.dispose();
-        sphereGeo.dispose();
+        domeGeo.dispose();
         sphereMat.dispose();
         for (const slot of slots) {
           slot.drop.geometry.dispose();
           slot.link.geometry.dispose();
           slot.answerDrop.geometry.dispose();
+          for (const mat of [slot.answerMat, slot.linkMat, slot.answerDropMat]) mat.dispose();
         }
+        stopReveal();
         for (const geo of [dotGeo, hitGeo, shaftGeo, headGeo, handleGeo]) geo.dispose();
         for (const mat of [hiddenMat, dotMat, selectedMat, answerMat, dropMat, linkMat, answerDropMat, ...gizmoMats]) mat.dispose();
         labelRenderer.domElement.remove();
@@ -1008,7 +1048,7 @@
     }
     :global(.c-label.answer) {
         padding-top: 6px;
-        color: var(--accent-text);
+        color: var(--accent-hover); /* model answers: accent red */
         font-style: italic;
     }
     :global(.c-label.compass) {
@@ -1021,168 +1061,104 @@
         color: var(--axis);
     }
 
+    /* small guess card, top right */
     .panel {
         position: absolute;
         top: 1rem;
-        left: 1rem;
+        right: 1rem;
         z-index: 2;
-        width: 19rem;
-        max-height: calc(100vh - 2rem);
-        overflow-y: auto;
-        padding: 1rem;
+        min-width: 10rem;
+        max-width: 15rem;
+        padding: 0.7rem 0.9rem 0.6rem;
         border: 1px solid var(--border);
-        border-radius: 8px;
+        border-radius: 10px;
         background: rgb(0 0 0 / 0.45);
         backdrop-filter: blur(6px);
         color: var(--text-body);
-        font-size: 0.9rem;
+        font-size: 0.85rem;
+        text-align: center;
     }
-    .panel h2 {
-        margin: 0 0 0.4rem;
+    .line {
+        display: flex;
+        justify-content: center;
+        align-items: baseline;
+        gap: 0.6rem;
+        margin: 0 0 0.5rem;
+    }
+    .line strong {
         color: var(--text);
+    }
+    .word {
         font-size: 1.1rem;
     }
-    .hint,
     .dim {
         color: var(--text-dim);
     }
-    .hint {
-        margin: 0 0 0.75rem;
-    }
-    .axes-key {
-        list-style: none;
-        margin: 0 0 0.75rem;
-        padding: 0;
-    }
-    .axes-key li {
-        display: grid;
-        grid-template-columns: 1.2rem 1fr 1fr;
-        gap: 0.4rem;
-    }
-    .axes-key strong {
-        color: var(--axis);
-    }
-    .words {
-        list-style: none;
-        margin: 0 0 0.75rem;
-        padding: 0;
-        display: grid;
-        gap: 0.35rem;
-    }
-    .words button {
+    .main {
         width: 100%;
-        display: flex;
-        justify-content: space-between;
-        gap: 0.5rem;
-        padding: 0.35rem 0.6rem;
-        border: 1px solid var(--border);
-        border-radius: 6px;
-        background: var(--surface);
-        color: var(--text);
-        font: inherit;
-        cursor: pointer;
-    }
-    .words button.selected {
-        border-color: var(--accent-hover);
-    }
-    .words button:disabled {
-        cursor: default;
-    }
-    .coords {
-        color: var(--text-muted);
-        font-variant-numeric: tabular-nums;
-    }
-    .result {
-        display: block;
-        padding: 0.15rem 0.6rem 0;
-        color: var(--accent-text);
-        font-size: 0.8rem;
-    }
-    .theme {
-        margin: 0 0 0.5rem;
-    }
-    .theme strong {
-        color: var(--text);
-    }
-    .scorebar {
-        display: flex;
-        gap: 1rem;
-        margin: 0 0 0.6rem;
-    }
-    .scorebar strong {
-        color: var(--text);
-    }
-    .actions button {
-        padding: 0.4rem 0.9rem;
+        padding: 0.45rem 0.9rem;
         border: none;
         border-radius: 6px;
         background: var(--accent);
         color: var(--text-on-accent);
         font: inherit;
+        letter-spacing: 0.05em;
         cursor: pointer;
+        transition: background 0.2s;
     }
-    .actions button:hover {
+    .main:hover {
         background: var(--accent-hover);
     }
-    .dev {
-        margin-top: 0.9rem;
-        padding-top: 0.75rem;
-        border-top: 1px dashed var(--border);
-    }
-    .dev h3 {
-        margin: 0 0 0.4rem;
-        font-size: 0.85rem;
-        color: var(--text-muted);
-    }
-    .dev form {
-        display: flex;
-        gap: 0.4rem;
-        margin-bottom: 0.4rem;
-    }
-    .dev input {
-        flex: 1;
-        min-width: 0;
-        padding: 0.3rem 0.5rem;
-        border: 1px solid var(--border);
-        border-radius: 6px;
-        background: var(--surface);
-        color: var(--text);
-        font: inherit;
-    }
-    .dev button {
-        padding: 0.3rem 0.6rem;
-        border: 1px solid var(--border);
-        border-radius: 6px;
-        background: var(--surface-2);
-        color: var(--text);
-        font: inherit;
-        cursor: pointer;
-    }
-    .removed {
-        list-style: none;
-        margin: 0 0 0.5rem;
-        padding: 0;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.3rem;
-    }
-    .removed li {
-        display: flex;
-        align-items: center;
-        gap: 0.25rem;
-        padding: 0.1rem 0.2rem 0.1rem 0.5rem;
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        font-size: 0.8rem;
-    }
-    .removed li button {
-        padding: 0 0.35rem;
-        border: none;
-        background: none;
+    .main:disabled {
+        cursor: default;
+        opacity: 0.6;
     }
     .tiers {
-        margin: 0.6rem 0 0;
-        font-size: 0.75rem;
+        margin: 0.45rem 0 0;
+        font-size: 0.7rem;
+    }
+    /* the final score, shown once every answer is in */
+    .final {
+        margin-bottom: 0.7rem;
+    }
+    .final-label {
+        margin: 0;
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+    .score {
+        margin: 0.1rem 0 0;
+        font-size: 1.8rem;
+        color: var(--text);
+    }
+    .total {
+        margin-top: 0.3rem;
+    }
+
+    /* phones: a smaller card tucked into the corner, smaller scene labels and start menu */
+    @media (max-width: 600px) {
+        .panel {
+            top: 0.6rem;
+            right: 0.6rem;
+            min-width: 8.5rem;
+            max-width: 12rem;
+            padding: 0.55rem 0.65rem 0.5rem;
+            font-size: 0.75rem;
+        }
+        .word {
+            font-size: 0.95rem;
+        }
+        :global(.c-label) {
+            font-size: 0.7rem;
+        }
+        .start .start-title {
+            font-size: 2rem;
+        }
+        .start a,
+        .start button {
+            font-size: 1.1rem;
+        }
     }
 
     /* start screen: covers the whole window (nav bar included) and blurs it */
@@ -1238,7 +1214,7 @@
 
     main {
         position: relative;
-        height: 100vh;
+        height: calc(100dvh - var(--nav-height)); /* the window below the nav bar */
         display: flex;
         justify-content: center;
         align-items: center;

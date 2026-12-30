@@ -19,14 +19,13 @@
             <ul class="info">
                 <li>CS Student @ UCF</li>
                 <li>Junior, Computer Science</li>
-                <li>FOCUS - Software, Applications</li>
+                <li>Software Development, Cybersecurity</li>
                 <li></li>
             </ul>
 
             <ul class="socials">
-                <li><a href="https://mgliha.com" aria-label="Website">{@html globe}</a></li>
+                <li><a href="https://a.com" aria-label="Website">{@html globe}</a></li>
                 <li><a href="https://github.com/atlas-null" aria-label="Github">{@html github}</a></li>
-                <li><a href="mailto:a@gmail.com" aria-label="Email">{@html mail}</a></li>
             </ul>
 
             <hr class="divider"/>
@@ -40,14 +39,13 @@
             <ul class="info">
                 <li>CS Student @ UCF</li>
                 <li>Junior, Computer Science</li>
-                <li>FOCUS - Machine Learning, Cybersecurity</li>
+                <li>Machine Learning, Software Development</li>
                 <li></li>
             </ul>
 
             <ul class="socials">
-                <li><a href="https://jlienhart.com" aria-label="Website">{@html globe}</a></li>
+                <li><a href="https://a.com" aria-label="Website">{@html globe}</a></li>
                 <li><a href="https://github.com/manaphoris" aria-label="Github">{@html github}</a></li>
-                <li><a href="mailto:a@gmail.com" aria-label="Email">{@html mail}</a></li>
             </ul>
 
             <hr class="divider"/>
@@ -61,7 +59,7 @@
         position: relative;
         justify-content: space-evenly;
         align-items: center;
-        height: calc(100vh - 70px);
+        min-height: calc(100dvh - var(--nav-height));
     }
 
     .left, .right {
@@ -141,5 +139,31 @@
         list-style: none;
         padding: 0;
         margin: 0;
+    }
+
+    /* narrow or portrait screens: stack the two cards and let the page scroll */
+    @media (max-width: 800px), (orientation: portrait) {
+        .both {
+            flex-direction: column;
+            justify-content: center;
+            gap: 2rem;
+            padding: 2rem 1rem;
+            box-sizing: border-box;
+        }
+        .left, .right {
+            width: min(100%, 24rem);
+            aspect-ratio: auto;
+            gap: 1rem;
+            padding: 1rem 0;
+        }
+        .divider {
+            margin: 1rem 0;
+        }
+        .info {
+            margin-bottom: 1rem;
+        }
+        .decor {
+            display: none;
+        }
     }
 </style>

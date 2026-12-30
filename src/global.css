@@ -45,6 +45,16 @@
     --text-on-accent: #dcd8d0; /* text on --accent fills (6.3:1) */
 }
 
+/* the nav bar's fixed height; pages that fill the window subtract it */
+:root {
+    --nav-height: 3.5rem;
+}
+@media (max-width: 600px) {
+    :root {
+        --nav-height: 3rem;
+    }
+}
+
 body {
     margin: 0;
     background: var(--bg);
