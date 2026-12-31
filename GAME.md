@@ -227,7 +227,7 @@ Whenever the engine constants or the model change, rebuild the file (see [PIPELI
 
 ## Related files
 
-- `src/routes/+page.svelte`: the game page, 3D scene, guess panel and reveal
+- `src/lib/Game.svelte`: the game, 3D scene, guess panel and reveal (mounted by `src/routes/+layout.svelte`, so it keeps its state on About/Contact)
 - `src/lib/constellation.ts`: compass choice, words to place, answer positions, scoring
 - `src/lib/game.ts`: the model data types and the score re-blend (used by the round builder)
 - `src/lib/rounds.ts`: the precomputed round format and loader (`ROUNDS_VERSION`)

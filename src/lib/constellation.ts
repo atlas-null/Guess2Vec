@@ -1,4 +1,4 @@
-// Constellation game logic. No DOM or three.js code here; src/routes/+page.svelte draws it.
+// Constellation game logic. No DOM or three.js code here; src/lib/Game.svelte draws it.
 //
 // Five compass words sit at the ends of the axes: both ends of x and y, and only the top of z,
 // so the board is a half sphere and every position has z >= 0. The player gets five words and

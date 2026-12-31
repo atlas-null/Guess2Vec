@@ -4,8 +4,19 @@
 	import '../global.css';
 	import '@fontsource-variable/fira-code';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import Game from '#lib/Game.svelte';
 
 	let { children }: LayoutProps = $props();
+
+	// The game is mounted here rather than in the home route so that visiting About or Contact
+	// only hides it: the round, score and scene are all still there on the way back.
+	// It starts once the player first opens the home page, then stays for the rest of the visit.
+	const onHome = $derived(page.route.id === '/');
+	let gameStarted = $state(false);
+	$effect.pre(() => {
+		if (onHome) gameStarted = true;
+	});
 </script>
 
 <nav>
@@ -18,6 +29,9 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
+{#if gameStarted || onHome}
+	<Game active={onHome} />
+{/if}
 {@render children()}
 
 <style>
