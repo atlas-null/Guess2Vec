@@ -23,5 +23,5 @@ Thumbs.db
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
-# Model releases and local review files
+# Model release (offline only)
 /training/models/

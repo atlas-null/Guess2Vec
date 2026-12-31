@@ -383,7 +383,7 @@
               playtestIndex = Math.max(0, Math.min(rounds.length - 1, Number.isFinite(start) ? start : 0));
               playtest = rounds;
             } else {
-              notice = 'Playtest boards need the dev server (npm run dev) and the constellation-general-2c release folder.';
+              notice = 'Playtest boards need the dev server (npm run dev) and the constellation-general-3c release folder.';
             }
           }
           startRound();

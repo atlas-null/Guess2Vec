@@ -75,8 +75,15 @@
         flex-direction: column;
         gap: 1.5rem;
 
-        /* appearance */
+        /* appearance: a faint accent-red glow behind the middle of each card */
         border-radius: 12px;
+        /* closest-side: 100% is the card's edge, so the glow has fully faded before it reaches it */
+        background: radial-gradient(
+            circle closest-side at center,
+            color-mix(in srgb, var(--accent-text) 12%, transparent) 0%,
+            color-mix(in srgb, var(--accent-text) 5%, transparent) 50%,
+            transparent 100%
+        );
 
         transition: transform 0.25s, box-shadow 0.25s;
     }
@@ -88,12 +95,12 @@
 
     .name {
         margin: 0 0 0.5rem;
-        transition: color 0.2s;
-    }
-    .name:hover {
         color: var(--accent-text);
     }
-    .info { margin-bottom: 2rem; }
+    .info {
+        margin-bottom: 2rem;
+        color: var(--text-on-accent);
+    }
 
     .socials {
         display: flex;
@@ -114,7 +121,7 @@
     .divider {
         width: 65%;
         border: none;
-        border-top: 2px solid var(--border);
+        border-top: 2px solid var(--accent-text);
         margin: 2rem 0;
     }
 

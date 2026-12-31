@@ -40,28 +40,19 @@ The home page of Guess2Vec is a 3D word-placement game called Constellation. Thi
 **The panel** is a small card at the top right:
 - while placing, only the current word, its number (2/5) and one button (**Next word**, then **Submit**), so the card stays narrow
 - during the reveal, the round score counting up and how many answers are in
-- once the last answer is in, the card slides open to show the final score (out of 550), the scoring details (`≤0.15 +100 · ≤0.35 +50 · ≤0.6 +20 · quadrant +10 · half +5`), the total and **New round**
+- once the last answer is in, the card slides open to show the final score, the scoring details (`≤0.15 +100 · ≤0.35 +50 · ≤0.6 +20 · quadrant +10 · half +5`), the total and **New round**
 
 
 ### Where the answer positions come from
 
-1. **The model scores every pair of words.**
-   - The release's score (General 2C) is `0.35 × (cosine similarity − 0.1 × hub) + 0.325 × sentence association + 0.325 × paragraph association`. Here, hub is a word's mean cosine against the whole vocabulary.
-   - **The game re-blends it to lean on word2vec meaning:** `0.65 × (cosine − 0.1 × hub) + 0.35 × co-occurrence`, where co-occurrence is the average of the sentence and paragraph scores (`GAME_MEANING` in `src/lib/game.ts`).
-     - Against the 55 saved guesses, 65% meaning gave the largest lead over a centre-only player: 710, against 680 with the release's 35%.
-     - At 80% and 100% meaning the lead shrinks again, to 640 and 490.
-   - Scores are the raw model blend. A word does **not** score 1 against itself, and the game must never force it to.
-   - **Weak co-occurrence is ignored** (`MIN_CONTEXT = 0.05` in `src/lib/game.ts`). Each score splits exactly into a meaning part, `0.35 × (cosine − 0.1 × hub)`, plus a co-occurrence part. When the release's co-occurrence part is below 0.05, it counts as zero before re-blending.
-
-     The reason: a rare word picks up that much credit from one or two chance sentences. Sandal (53 uses) never shares a sentence with *summer* but did with *winter*, so it landed on the winter side of a winter/summer axis at x = 0.53. Now it sits near the centre (0.05). Against the 55 saved guesses, points rose from 920 to 1,020, and the lead over a centre-only player from 640 to 680. Score rows are computed on first use and cached.
-   - Only the 737 theme/compass words get full score lists (737 × 33,084, in the release's `scores.bin`). A compass word without a row can't be used.
+1. **The model scores every pair of words.** A score is the plain cosine of the two words' unit vectors (General 3C, 300 dimensions). There is no blending, hub correction or normalization. Cosine is symmetric, and a word scores 1 against itself; neighbour lists leave the word itself out. Score rows are computed from the vectors on first use and cached.
 2. **Each axis has one coordinate.** The coordinate is `tanh(1.5 × gap / scale)`, where:
    - `gap` is `score(word, + end) − score(word, − end)`
-   - `scale` is the 98th percentile of |gap| across all 33,084 words
+   - `scale` is the 98th percentile of |gap| across all 168,255 keys
 
    tanh is a smooth S-curve, so strong leanings approach ±1 without being pinned there.
 
-   This replaced "divide by the 90th percentile, then clamp to [−1, 1]" after the 2026-12-29 playtest. That rule pinned about half the answers into corners: almost every word in play is in the top 10% of gaps, so nearly all of them hit the clamp. With the new rule, the 50 saved guesses score 860 instead of 720, and corner answers drop from 24 to 15. A player who parks every word at the centre falls just as far behind as before.
+   This replaced "divide by the 90th percentile, then clamp to [−1, 1]" (the release's reference rule) after the 2026-12-29 playtest. That rule pinned about half the answers into corners: almost every word in play is in the top 10% of gaps, so nearly all of them hit the clamp. With the new rule, the 50 saved guesses score 860 instead of 720, and corner answers drop from 24 to 15. A player who parks every word at the centre falls just as far behind as before.
 
    This isn't the release's reference rule, so playtest mode recomputes each board's targets instead of using `boards.json`.
 3. **The z axis has no − end.** Its gap is `score(word, top word) − average score(word, the other four compass words)`. It goes through the same curve and stops at 0, the floor.
@@ -69,18 +60,14 @@ The home page of Guess2Vec is a 3D word-placement game called Constellation. Thi
 
    Before this, a word leaning on two or three axes added up past 1 and was clipped to 0.95. Over 75% of playtest answers sat exactly on that cap, so answers always looked polarized. Replayed against the 85 saved guesses, radial scaling spreads answers the way the player places words: radius median 0.85 and 10th percentile 0.62, against the player's 0.85 and 0.61. It raises the player's points from 1,620 to 1,730 and keeps the lead over a centre-only player (1,270 vs 1,310). Pulling answers in further backfires. The tiers are absolute distances, so below a floor of about 0.35, parking every word at the centre beats playing.
 
-   `RADIAL_V1` in `constellation.ts` holds the settings (rounds version `general-gen002c.3`). `LEGACY_RADIAL` turns it off and goes back to the 0.95 cap. The previous rounds file is kept at `training/models/general/review/rounds.general-gen002c.2.json`.
+   `RADIAL_V1` in `constellation.ts` holds the settings. `LEGACY_RADIAL` turns it off and goes back to the 0.95 cap.
 
 So a word's position does not say "how related is it to water". It says "is it more related to *water* than to the word at the other end of the axis?"
 
 ### How compass words and words to place are chosen
 
-- **Theme and compass words** must have a `zipf` value of at least 3.5. In General 2C, words carried over from the previous game keep their real [wordfreq](https://github.com/rspeer/wordfreq) Zipf scores. New words get placeholder eligibility values, not English frequency:
-  - benchmark words with 20 or more uses get 3.5
-  - other benchmark words get 3.0
-  - everything else gets 0
-
-  This leaves 1,375 words eligible as compass words (629 of them have score rows) and 1,692 as words to place. Proper names (`_PROPN`, shown with "(name)") are all 0, so they never appear.
+- **Theme and compass words** must be in the release's theme/compass pool (1,548 words) and have a `zipf` value of at least 3.5. Words carried over from the earlier game keep their real [wordfreq](https://github.com/rspeer/wordfreq) Zipf scores; the release's other benchmark terms get 3.5 as an eligibility flag (not a frequency), and everything else 0. That leaves 1,519 possible themes and compass words and 2,055 possible words to place, out of 168,255 keys. Proper names (`_PROPN`, shown with "(name)") are all 0, so they never appear.
+- **Neighbours are ranked among familiar words only** (the about 2,400 keys with a `zipf` value above 0). Ranked over the whole vocabulary, a word's top 25 would be names and rare words that can never be played.
 - **Compass candidates** are 8 common words drawn from the theme's 25 nearest words.
 - **Axes** are built by trying different ways to pair those candidates. The best pairings are the ones where:
   - the two ends of an axis are opposites (their score lists are negatively correlated)
@@ -97,33 +84,32 @@ So a word's position does not say "how related is it to water". It says "is it m
   - not be the same kind of thing as another word in the round (cosine at most 0.45, so not five body parts)
   - be at least 0.35 from the centre
   - be spread apart from each other
-  - have their plain meaning (vector cosine) lean the same way as their position on every axis they clearly lean on (0.2 or more). In the playtest, guesses matched the model's side 85% of the time when the two agreed and 50% when they didn't.
 
-  The two cosine caps and the top-25 rule are "selection v2" (`SELECTION_V2` in `constellation.ts`, rounds version `general-gen002c.2`). On 60 test rounds they cut the closest pair of words in a round from 0.43 to 0.38 cosine, while each word's tie to the board stayed the same (best score 0.51). Requiring links to two compass words was tried and dropped: it made rounds slower and the words more alike. `LEGACY_SELECTION` turns v2 off and reproduces the earlier rounds exactly; the earlier files are backed up in `training/models/general/review/backup-before-selection-v2/`.
+  The two cosine caps and the top-25 rule are "selection v2" (`SELECTION_V2` in `constellation.ts`). On 60 test rounds they cut the closest pair of words in a round from 0.43 to 0.38 cosine, while each word's tie to the board stayed the same (best score 0.51). Requiring links to two compass words was tried and dropped: it made rounds slower and the words more alike. `LEGACY_SELECTION` turns v2 off.
 
   At least two must sit between axes, and at least two must rise off the floor. At most one word per round may land in a corner (one coordinate ≥ 0.9, or both floor coordinates ≥ 0.6). Without that limit, 42% of random-round answers were corners; with it, 20%.
 
-  Compass pairs in random rounds are still weaker than the hand-made boards. Their two ends average 0.26 vector similarity against the boards' 0.56. Compass words come from only 8 candidates near the theme, so true opposites are rarely available. A hand-picked list of opposite pairs among the 737 compass words would fix this.
+  Compass pairs in random rounds are still weaker than the hand-made boards. Their two ends average 0.26 vector similarity against the boards' 0.56. Compass words come from only 8 candidates near the theme, so true opposites are rarely available. A hand-picked list of opposite pairs among the compass words would fix this.
 - **Playtesting.** On the dev server (`npm run dev`), you play the generated rounds by default. Nothing is saved. The panel shows the round id, and the theme after Submit. Add `?playtest` to replay the release's fixed boards instead. Those boards are hand-made and each one is a single tight category (five fruits, five joints).
-  - **Boards:** General 2C has 37 boards in `answers/boards.json`; B09 is left out by the release. Only the 18 half-sphere boards are played. They play in order and resume where you left off, and `?playtest=12` starts at the 12th board.
+  - **Boards:** the release has 87 boards in `answers/boards.json`; B09 is left out by the release. Only the 43 half-sphere boards are played. They play in order and resume where you left off, and `?playtest=12` starts at the 12th board.
   - **Colours:** your dots are white and the model's answers are accent red. There are no expected or benchmark answers.
   - **Privacy:** the boards are only loaded on the dev server, never in a production build.
 
-### The model behind it (General 2C, `general-gen002c`)
+### The model behind it (General 3C, `general-gen003c`)
 
 | Setting | Value |
 |---|---|
-| Method | word2vec **skip-gram** (`sg=1`), gensim 4.4 |
-| Context window | 5 words each side |
-| Dimensions | 150 |
-| Epochs | 20, negative sampling 5, subsampling 1e-4 |
-| Corpus | general English: English and Simple English Wikipedia plus COCO image captions. 904,329 sentences, 521,913 paragraphs, **about 14.4 million tokens** |
-| Association | PMI-style counts of words sharing a sentence and sharing a paragraph, averaged |
-| Game vocabulary | 33,084 keys, including phrases (`hot_dog`) and proper names; 737 have score rows |
-| Model data | about 117 MB (`scores.bin` 97.5 MB, `vectors.bin` 19.9 MB), used only offline to build the rounds |
-| Download | `static/data/rounds.json`, 2,000 precomputed rounds (a few hundred KB) |
+| Method | word2vec skip-gram |
+| Context window | 10 words each side |
+| Dimensions | 300 |
+| Epochs | 10, negative sampling 10, subsampling 1e-4, min count 20 |
+| Corpus | English and Simple English Wikipedia plus COCO image captions, **about 257 million tokens** |
+| Score | plain cosine of unit vectors |
+| Game vocabulary | 168,255 keys, including phrases (`hot_dog`) and proper names; 1,548 theme/compass candidates; about 2,400 with a familiarity value |
+| Model data | about 200 MB of vectors in 21 parts, used only offline to build the rounds |
+| Download | `static/data/rounds.json`, 2,000 precomputed rounds (about 435 KB) |
 
-The model passed 388 of 463 benchmark checks and 144 of 180 exploratory probes. These are model diagnostics with no human validation yet.
+The release scored 449 of 500 direction checks. These are model diagnostics with no human validation yet, and the vocabulary is not content-moderated: review generated rounds before release.
 
 ## 2. What we're trying to achieve
 
@@ -141,9 +127,9 @@ That breaks down into three goals:
 
 1. **Word2vec measures "used the same way", not "goes with".**
    - Skip-gram and CBOW both place words close when they appear among the same neighbouring words.
-   - *Fish* and *salmon* can be swapped in the same sentence, so they end up close. *Fish* and *water* cannot, so they are further apart than players expect. (In General 2C, water ranks fish 338th and fish ranks water 164th of 33,084: related, but not close.)
-   - A 5-word window makes this stronger: small windows learn "same kind of thing", and large windows learn "same topic".
-2. **Co-occurrence is noisy for rare words.** A word seen only a few dozen times can pick up a strong link from one or two chance sentences (sandal with winter). The game now drops weak co-occurrence (`MIN_CONTEXT`) and leans on meaning (`GAME_MEANING`), but rare words are still the least reliable.
+   - *Fish* and *salmon* can be swapped in the same sentence, so they end up close. *Fish* and *water* cannot, so they are further apart than players expect. (Among the game's 2,440 familiar words, water ranks fish 58th and fish ranks water 75th: related, but not close.)
+   - The 10-word window pushes toward "same topic", but small windows learn "same kind of thing" and the effect never goes away entirely.
+2. **Rare words are the least reliable.** A word seen only a few dozen times gets a noisier vector. Even common words can surprise: *sandal* scores a little higher with *winter* than with *summer* (0.211 against 0.198).
 3. **Positions are relative.** A word goes toward whichever end of the axis it scores higher against. When the other end is a close cousin, a reasonable "goes with" link loses.
 4. **Some compass words are generic or poorly paired.** Words that relate a little to everything make poor axis ends, and random rounds can't always find true opposites (their axis ends average 0.26 vector similarity against 0.56 on the hand-made boards).
 
@@ -151,36 +137,9 @@ That breaks down into three goals:
 
 ### Done in the game
 
-- **Meaning-weighted scores:** 65% meaning, 35% co-occurrence, with weak co-occurrence dropped.
 - **Answer positions:** tanh per axis, then radial scaling so answers spread like players' placements instead of sitting on the edge.
-- **Word selection:** the meaning filter, the corner limit, axis-end kinship, and selection v2 (no two words of the same kind, none too close to a compass word).
+- **Word selection:** familiar-only neighbours, the corner limit, axis-end kinship, and selection v2 (no two words of the same kind, none too close to a compass word).
 - **Direction credit:** the quadrant (+10) and half (+5) bonuses reward the right side even when the distance is off.
-
-### Training method: skip-gram vs CBOW
-
-**Switching method alone won't fix "goes with".**
-- **CBOW** predicts a word from its neighbours. It trains faster and smooths frequent words.
-- **Skip-gram** predicts the neighbours from a word. It does better on rare words and smaller corpora, which is why General 2C uses it.
-
-Neither method learns "goes with". What changes that is **window size and the data**, not the method.
-
-Suggested experiments for the training collaborator:
-
-| Change | Expected effect |
-|---|---|
-| Window 5 → 10–15 | Vectors become more about topic: fish moves toward water, pond, river |
-| `sample` 1e-4 → 1e-3 | Frequent words like *water* keep more of their training examples |
-| Try CBOW with window 10 as a comparison | Cheap check; keep whichever wins on the test set below |
-
-### More and broader data
-
-General 2C uses about 14.4 million tokens, which is small for word2vec (usually hundreds of millions to billions). Growing the corpus 10–50× with everyday text (Simple English Wikipedia, textbooks, how-to guides, recipes, image captions) is still the biggest lever, especially for rare words.
-
-### A wider "goes with" signal
-
-General 2C already averages sentence and paragraph co-occurrence and corrects cosine for hub words. Next:
-- **Correct association for hub words too**, so frequent words have to earn a link instead of being weakly linked to everything.
-- **Re-test the game split** (`GAME_MEANING`) whenever association improves.
 
 ### Dictionaries and knowledge bases
 
@@ -197,18 +156,18 @@ These give "goes with" links directly, written by people. That's exactly what th
 A combined score could look like:
 
 ```
-score = a × similarity  +  b × co-occurrence  +  c × known relation (ConceptNet/WordNet)
+score = a × cosine  +  b × known relation (ConceptNet/WordNet)
 ```
 
 Check the licence of each source before shipping. ConceptNet is CC BY-SA 4.0, and WordNet has its own permissive licence.
 
 ### A test set of pairs players would expect
 
-General 2C ships blind prompt sheets in `prompts/` (word judgments and board placements) and 37 answer boards. Have 3–5 people who don't work on the project fill in the sheets. Their answers are what the game should match, and every new model or weight change can be scored against them.
+The release ships blind prompt sheets in `prompts/` (word judgments and board placements) and 87 answer boards. Have 3–5 people who don't work on the project fill in the sheets. Their answers are what the game should match, and every engine change can be scored against them.
 
 ### Still open in the game
 
-- **Compass words:** leave out generic hub words, require a minimum concreteness rating, and prefer real opposites (a hand-picked list of opposite pairs among the 737 compass words).
+- **Compass words:** leave out generic hub words, require a minimum concreteness rating, and prefer real opposites (a hand-picked list of opposite pairs among the compass words).
 - **Words to place:** only use words where the model is clearly decided (the best compass word wins by a clear margin).
 - **Explaining the answer after Submit:** show each word's top compass word and scores, so players see why.
 
@@ -216,12 +175,11 @@ General 2C ships blind prompt sheets in `prompts/` (word judgments and board pla
 
 1. **Human answers** to the release's blind sheets, so the benchmark counts as validated.
 2. **Compass pairs:** opposite pairs and a concreteness floor for compass words.
-3. **Training experiments:** a larger window, then a larger everyday-English corpus.
-4. **Known relations:** a ConceptNet/WordNet score, or blended pretrained vectors.
+3. **Known relations:** a ConceptNet/WordNet score, or blended pretrained vectors.
 
 ## Precomputed rounds
 
-Like Wordle's answer list, every round is built ahead of time. `training/build_rounds.ts` loads the release's model data, runs the same engine (`constellation.ts`, `game.ts`) and writes 2,000 finished rounds (compass words, the five words and their answers) to `static/data/rounds.json`, with at most 4 rounds per hidden theme. The browser downloads only that file and draws a random round it hasn't played yet (tracked in local storage). It also writes the 18 half-sphere playtest boards to the release's `playtest_rounds.json`, which stays private.
+Like Wordle's answer list, every round is built ahead of time. `training/build_rounds.ts` loads the release's model data, runs the same engine (`constellation.ts`, `game.ts`) and writes 2,000 finished rounds (compass words, the five words and their answers) to `static/data/rounds.json`, with at most 4 rounds per hidden theme. The browser downloads only that file and draws a random round it hasn't played yet (tracked in local storage). It also writes the 43 half-sphere playtest boards to the release's `playtest_rounds.json`, which stays private.
 
 Whenever the engine constants or the model change, rebuild the file (see [PIPELINE.md](PIPELINE.md)) and bump `ROUNDS_VERSION` in `src/lib/rounds.ts`, which also busts the browser cache.
 
@@ -229,10 +187,10 @@ Whenever the engine constants or the model change, rebuild the file (see [PIPELI
 
 - `src/lib/Game.svelte`: the game, 3D scene, guess panel and reveal (mounted by `src/routes/+layout.svelte`, so it keeps its state on About/Contact)
 - `src/lib/constellation.ts`: compass choice, words to place, answer positions, scoring
-- `src/lib/game.ts`: the model data types and the score re-blend (used by the round builder)
+- `src/lib/game.ts`: the model data types and cosine score rows (used by the round builder)
 - `src/lib/rounds.ts`: the precomputed round format and loader (`ROUNDS_VERSION`)
 - `src/lib/playtest.ts`: loads the fixed playtest boards (`?playtest`, dev server only)
 - `src/lib/sounds.ts`: reveal and score sounds
 - `training/build_rounds.ts`: builds `static/data/rounds.json` and the playtest boards from the release data
 - `static/data/rounds.json`: the only game data the browser downloads
-- `training/models/general/constellation-general-2c/`: the current release (git-ignored), with its README, `check.mjs`, reference engine, research data, blind prompt sheets and answer boards
+- `training/models/general/constellation-general-3c/`: the release (git-ignored), with its README, `check.mjs`, reference engine, research data, blind prompt sheets and answer boards

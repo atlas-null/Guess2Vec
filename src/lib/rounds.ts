@@ -1,14 +1,14 @@
 // Precomputed rounds, Wordle style. The browser only downloads static/data/rounds.json (finished
-// rounds: compass words, words to place and their answers), never the model's ~117 MB of vectors and
-// scores. training/build_rounds.ts writes the file with the same engine (constellation.ts, game.ts).
+// rounds: compass words, words to place and their answers), never the model's 200 MB of vectors.
+// training/build_rounds.ts writes the file with the same engine (constellation.ts, game.ts).
 //
 // File format (compact arrays, keys only; a key's label is the key with spaces):
 //   { version, model, generated, rounds: [[id, theme | null, [x+, x-, y+, y-, z+], [[word, x, y, z] x5]], ...] }
 
 import type { Vec3 } from './constellation.ts';
 
-/** Bump when the engine or the file format changes, and rebuild rounds.json. Also versions the browser cache. */
-export const ROUNDS_VERSION = 'general-gen002c.3'; // .3: radial scaling. .2: selection v2 (training/models/general/review/rounds.general-gen002c.2.json). .1: backup-before-selection-v2/
+/** Bump when the engine or the file format changes, after rebuilding rounds.json. Also versions the browser cache. */
+export const ROUNDS_VERSION = 'general-gen003c.1';
 
 /** A ready-to-play round. Axes are x (pos/neg), y (pos/neg) and z (top only, half sphere). */
 export interface PlayRound {

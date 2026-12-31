@@ -3,7 +3,7 @@
 // Five compass words sit at the ends of the axes: both ends of x and y, and only the top of z,
 // so the board is a half sphere and every position has z >= 0. The player gets five words and
 // places each one where they think it belongs. The model's answer for a word comes from its
-// scores (game.ts) against the compass words: on x and y, (score vs the + end) - (score vs the
+// scores (game.ts: General 3C cosine) against the compass words: on x and y, (score vs the + end) - (score vs the
 // - end); on z, how much more it scores with the top word than with the four around the floor.
 // Radial scaling then sets how far from the centre it sits.
 //
@@ -59,8 +59,8 @@ const STAT_WORDS = 80;
 /** One of this many best arrangements is used, so rounds with the same theme vary. */
 const AXIS_CHOICES = 3;
 /**
- * Familiarity, on the release's Zipf-like scale (about 1 = rare, 7 = very common; words new in
- * General 2C carry proxies of 3.5, 3.0 or 0). Compass words need 3.5, words to place 3.0.
+ * Familiarity, on the release's Zipf-like scale (about 1 = rare, 7 = very common; benchmark terms
+ * without a measured value carry 3.5, everything else 0). Compass words need 3.5, words to place 3.0.
  */
 export const COMPASS_ZIPF = 3.5;
 export const PLACE_ZIPF = 3.0;
@@ -83,18 +83,11 @@ const TARGET_MAX = 0.95;
  * Percentile 0.98 with gain 1.5 cut corner answers 24 -> 15 and raised the player's points 720 -> 860,
  * while a "park every word at the centre" player stayed as far behind as before (gap 580 both ways).
  * Softer settings (0.99+) remove corners entirely but crowd answers toward the centre, which then
- * scores almost as well as trying. Not the release reference engine's rule: its boards.json targets
- * no longer match, so playtest recomputes targets with this function.
+ * scores almost as well as trying. Not the release reference engine's rule (90th percentile, hard
+ * clamp): its boards.json targets don't match, so playtest boards get their targets from this function.
  */
 const SCALE_PERCENTILE = 0.98;
 const SCALE_GAIN = 1.5;
-/**
- * A word to place must have its meaning (plain vector cosine) and its blended score lean the same
- * way on every axis it clearly leans on (|coordinate| >= this). In the playtest, players matched the
- * model's side 85% of the time when the two agreed and only 50% when they didn't (calculator nearer
- * paper than screen, hurricane nearer dry than wet).
- */
-const AGREE_LEAN = 0.2;
 /**
  * At most this many words per round may land in a corner (one coordinate >= 0.9, or both floor
  * coordinates >= 0.6). The spread-out picking below otherwise favours corners: 42% of answers in
@@ -112,7 +105,7 @@ const PAIR_KINSHIP = 1.5;
  * How the five words to place are picked (selection v2, 2026-12-29). The fixed playtest boards were
  * one tight category each (nose, toe, lung, skin), and generated rounds drifted to loose links
  * (friend: candle, atom). These rules ask for words from different kinds of things that still tie
- * into the board. LEGACY_SELECTION turns them all off and reproduces the earlier rounds exactly.
+ * into the board. LEGACY_SELECTION turns them all off (no kinship caps, top 40).
  */
 export interface Selection {
 	/** Max meaning cosine between any two words placed in the same round (different kinds of things). */
@@ -126,7 +119,7 @@ export interface Selection {
 }
 export const SELECTION_V2: Selection = { maxWordKinship: 0.45, maxCompassKinship: 0.6, minLinks: 1, relevantRank: 25 };
 export const LEGACY_SELECTION: Selection = { maxWordKinship: Infinity, maxCompassKinship: Infinity, minLinks: 1, relevantRank: RELEVANT_RANK };
-/** The rules in use; training/build_rounds.ts can swap in LEGACY_SELECTION to rebuild the old rounds. */
+/** The rules in use; a script can swap in LEGACY_SELECTION before building rounds. */
 export const selection: Selection = { ...SELECTION_V2 };
 
 /**
@@ -180,9 +173,9 @@ export interface Placement {
 	points: number;
 }
 
-/** Score between two scored words, averaged both ways (hub penalties make it slightly lopsided). */
+/** Score between two words (cosine, so the same both ways). */
 function pairScore(data: GameData, a: number, b: number): number {
-	return (scores(data, a)![b] + scores(data, b)![a]) / 2;
+	return scores(data, a)![b];
 }
 
 /** Either word's key gives the other away (cow / dairy_cow). */
@@ -190,10 +183,13 @@ function overlaps(data: GameData, a: number, b: number): boolean {
 	return revealsMystery(data.keys[a], data.keys[b]) || revealsMystery(data.keys[b], data.keys[a]);
 }
 
-/** Word indices other than those in `skip`, closest to word m first (m must have a score row). */
+/**
+ * Word indices other than those in `skip`, closest to word m first (m must have a score row).
+ * Only `data.ranked` is ranked when the model sets it (General 3C: familiar words only).
+ */
 function closest(data: GameData, m: number, skip: number[] = []): number[] {
 	const s = scores(data, m)!;
-	return Array.from({ length: data.count }, (_, i) => i)
+	return (data.ranked ?? Array.from({ length: data.count }, (_, i) => i))
 		.filter((i) => i !== m && !skip.includes(i))
 		.sort((a, b) => s[b] - s[a]);
 }
@@ -376,25 +372,11 @@ export function modelPositions(data: GameData, axes: Constellation['axes']): Vec
 	});
 }
 
-/** Cosine of two words' unit vectors (their plain meaning, without sentence or paragraph evidence). */
+/** Cosine of two words' unit vectors. */
 function cosine(data: GameData, a: number, b: number): number {
 	let s = 0;
 	for (let d = 0; d < data.dims; d++) s += data.V[a * data.dims + d] * data.V[b * data.dims + d];
 	return s;
-}
-
-/**
- * Whether word i's meaning leans the same way as its position on every axis it clearly leans on.
- * The top axis compares the top word against the average of the four around it, like modelPositions.
- */
-function meaningAgrees(data: GameData, axes: Constellation['axes'], i: number, p: Vec3): boolean {
-	const around = axes.flatMap((a) => [a.pos, a.neg]).filter((w): w is number => w !== null);
-	return axes.every(({ pos, neg }, a) => {
-		if (Math.abs(p[a]) < AGREE_LEAN) return true;
-		const rest = neg !== null ? [neg] : around.filter((w) => w !== pos);
-		const lean = cosine(data, pos, i) - rest.reduce((sum, w) => sum + cosine(data, w, i), 0) / rest.length;
-		return Math.sign(lean) === Math.sign(p[a]);
-	});
 }
 
 /** Build a round from a random set of compass words, or null if too few words fit it. */
@@ -422,8 +404,7 @@ function tryConstellation(data: GameData, rng: () => number): Constellation | nu
 			data.zipf[i] >= PLACE_ZIPF &&
 			!reserved.includes(i) &&
 			!reserved.some((c) => overlaps(data, i, c)) &&
-			norm(positions[i]) >= MIN_TARGET_DIST &&
-			meaningAgrees(data, axes, i, positions[i])
+			norm(positions[i]) >= MIN_TARGET_DIST
 	);
 
 	// Spread the words out: each next word is one of the 3 farthest from those already picked.
