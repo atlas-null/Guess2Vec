@@ -6,7 +6,8 @@
 // static/data/rounds.json, see rounds.ts).
 //
 // That file lives in the git-ignored release folder and is read with import.meta.glob inside an
-// import.meta.env.DEV check, so it never reaches a production build. Nothing is saved.
+// import.meta.env.DEV check, so it never reaches a production build. Finished boards go into the
+// guess log like any round (guesslog.ts).
 
 import { unpackRounds, type PlayRound, type RoundsFile } from './rounds.ts';
 

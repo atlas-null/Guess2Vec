@@ -8,7 +8,7 @@
 import type { Vec3 } from './constellation.ts';
 
 /** Bump when the engine or the file format changes, after rebuilding rounds.json. Also versions the browser cache. */
-export const ROUNDS_VERSION = 'general-gen003c.1';
+export const ROUNDS_VERSION = 'general-gen003c.3';
 
 /** A ready-to-play round. Axes are x (pos/neg), y (pos/neg) and z (top only, half sphere). */
 export interface PlayRound {

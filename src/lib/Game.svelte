@@ -7,42 +7,49 @@
     </div>
     <div class="vignette" aria-hidden="true"></div>
     <div class="scene" bind:this={container}></div>
-    <!-- guess panel: the current word, one button, and the scoring tiers -->
+    <!-- guess panel: the current word, a row of progress squares and one button -->
     <aside class="panel" aria-live="polite">
         {#if round}
-            {#if finished}
-                {#if revealDone}
-                    <!-- once the last answer is in, the panel opens up with the final score and how it was scored -->
-                    <div class="final" transition:slide={{ duration: 350 }}>
-                        <p class="final-label dim">Final score</p>
-                        <p class="score">{roundPoints}</p>
-                        <p class="tiers dim">
-                            {#each TIERS as t, k (t.name)}{k ? ' · ' : ''}≤{t.maxDist} +{t.points}{/each} · quadrant +{QUADRANT_BONUS} · half +{HALF_BONUS}
-                        </p>
-                        <p class="tiers dim total">Total {total}</p>
-                    </div>
-                {:else}
-                    <p class="line">
-                        <span>Round <strong>{shownPoints}</strong></span>
-                        <span class="dim">{revealed}/{PLOT_WORDS}</span>
+            {#if revealDone}
+                <!-- once every answer is counted, the panel opens up with the final score and how it was scored -->
+                <div class="final" transition:slide={{ duration: 350 }}>
+                    <p class="final-label dim">Final score</p>
+                    <p class="score">{roundPoints}</p>
+                    <p class="tiers dim">
+                        {#each TIERS as t, k (t.name)}{k ? ' · ' : ''}≤{t.maxDist} +{t.points}{/each} · quadrant +{QUADRANT_BONUS} · half +{HALF_BONUS}
                     </p>
+                    <p class="tiers dim total">Total {total}</p>
+                    {#if showGuessLink}
+                        <button type="button" class="link dim" onclick={downloadGuesses}>Save guesses ({guessCount})</button>
+                    {/if}
+                </div>
+            {:else if finished}
+                <p class="line"><span>Round <strong>{shownPoints}</strong></span></p>
+            {:else if placing}
+                <p class="line"><strong class="word">{label(currentWord)}</strong></p>
+            {/if}
+            <!-- one square per word, white to red: outlined until placed, filled once scored -->
+            <div class="progress" role="img" aria-label="{answered} of {round.words.length} words scored">
+                {#each round.words as _, k (k)}
+                    <span
+                        class={['sq', { now: placing && k === shown - 1, done: k < answered, counted: finished && k === tallied - 1 }]}
+                        style:--sq={squareColor(k)}
+                    ></span>
+                {/each}
+            </div>
+            {#if !finished}
+                {#if placing}
+                    <button type="button" class="main" onclick={submitWord}>SUBMIT</button>
+                {:else}
+                    <button type="button" class="main" onclick={placeWord}>PLACE WORD</button>
                 {/if}
+            {:else if revealDone}
                 {#if playtest && playtestIndex + 1 >= playtest.length}
                     <p class="line dim">All {playtest.length} boards done</p>
                 {:else}
                     <button type="button" class="main" onclick={() => (playtest ? nextPlaytestRound() : startRound())}>
                         New round
                     </button>
-                {/if}
-            {:else}
-                <p class="line">
-                    <strong class="word">{label(currentWord)}</strong>
-                    <span class="dim">{shown}/{PLOT_WORDS}</span>
-                </p>
-                {#if shown < PLOT_WORDS}
-                    <button type="button" class="main" onclick={() => { sounds.guess(); dealNext(); }}>Next word</button>
-                {:else}
-                    <button type="button" class="main" onclick={submit}>Submit</button>
                 {/if}
             {/if}
             {#if playtest}
@@ -97,6 +104,7 @@
     import { ROUNDS_VERSION, label, loadRounds } from '#lib/rounds.ts';
     import { AXES, HALF_BONUS, PLOT_WORDS, QUADRANT_BONUS, STEP, TIERS, scorePlacement, snap } from '#lib/constellation.ts';
     import { loadPlaytest } from '#lib/playtest.ts';
+    import { downloadGuesses, recordRound, savedGuesses } from '#lib/guesslog.ts';
     import * as sounds from '#lib/sounds.ts';
 
     // Fira Code glyphs x, y and z converted to three.js typeface JSON (see static/fonts)
@@ -196,15 +204,13 @@
     /** the player's position for each word, or null if not placed */
     let placed = $state(/** @type {(import('#lib/constellation.ts').Vec3 | null)[]} */ ([]));
     let selected = $state(-1);
-    let finished = $state(false);
     let total = $state(0);
 
     let status = $state('Loading…');
     /** @type {() => number} */
     let rng = Math.random;
 
-    // On the dev server every submitted round (generated or playtest) is saved to a CSV before the
-    // answers show. ?playtest plays the release's fixed boards in order instead of generated rounds;
+    // On the dev server, ?playtest plays the release's fixed boards in order instead of generated rounds;
     // ?playtest=12 starts at the 12th board, otherwise it resumes after the last saved one. The store
     // key names the rounds version, so a rebuild starts again at board 1.
     const PLAYTEST_STORE = `guess2vec-playtest-next-${ROUNDS_VERSION}`;
@@ -212,6 +218,10 @@
     let playtestIndex = $state(0);
     const playtestRound = $derived(playtest ? playtest[playtestIndex] : null);
     let notice = $state('');
+    // every finished round goes into the guess log (src/lib/guesslog.ts); the download link shows on the
+    // dev server, or on the live site with ?guesses
+    let showGuessLink = $state(false);
+    let guessCount = $state(0);
 
     function nextPlaytestRound() {
       if (!playtest) return;
@@ -219,55 +229,70 @@
       startRound();
     }
 
-    // Words are dealt one at a time: `shown` of them are on the board. Each new word starts at the
-    // centre and is selected; any word already shown can still be clicked and moved until Submit.
+    // A round is five turns of place -> submit. PLACE WORD puts the next word at the centre, selected;
+    // the player moves it, and SUBMIT scores it: its answer fades in and the word is locked. After the
+    // fifth, the round's answers are counted again one by one into the final score.
+    // `shown` words are on the board and the first `answered` of them are scored, so a word is waiting
+    // for SUBMIT exactly when shown > answered.
     let shown = $state(0);
-    const currentWord = $derived(round && shown > 0 ? round.words[shown - 1] : '');
-    const results = $derived(round && finished ? round.targets.map((t, k) => scorePlacement(t, placed[k])) : []);
+    let answered = $state(0);
+    const placing = $derived(shown > answered);
+    const finished = $derived(!!round && answered >= round.words.length);
+    const currentWord = $derived(round && placing ? round.words[shown - 1] : '');
+    const results = $derived(round ? round.targets.slice(0, answered).map((t, k) => scorePlacement(t, placed[k])) : []);
     const roundPoints = $derived(results.reduce((sum, r) => sum + r.points, 0));
 
-    // After Submit the answers fade in one at a time, each with a rising ding; after the last, a
-    // sound for how the round went. `revealed` answers are showing; the round score counts up with them.
-    const REVEAL_GAP = 550; // ms between answers
-    const REVEAL_FADE = 400; // ms for each answer to fade in
-    const GREAT_ROUND = 200; // about the player's top quarter of rounds (playtest CSV, 2026-12-29)
+    // Each submitted answer fades in with the plot sound, a step higher per word. After the last one
+    // the final tally counts the answers again, one every TALLY_GAP ms with the same rising sound, then
+    // plays a sound for how the round went and opens the final score.
+    const REVEAL_FADE = 400; // ms for an answer to fade in
+    const TALLY_DELAY = 900; // ms from the last answer to the start of the tally
+    const TALLY_GAP = 450; // ms between counted answers
+    const TALLY_PULSE = 350; // ms an answer stays enlarged while it's counted
+    const GREAT_ROUND = 200; // about the player's top quarter of rounds (playtest, 2026-12-29)
     const BAD_ROUND = 80; // about the bottom 15%
-    let revealed = $state(0);
+    /** when each answer was revealed and counted (performance.now()), for the scene's fade and pulse */
+    let answerAt = /** @type {number[]} */ ([]);
+    let tallyAt = /** @type {number[]} */ ([]);
+    let tallied = $state(0);
     let revealDone = $state(false);
-    let revealStart = 0;
     /** @type {ReturnType<typeof setTimeout>[]} */
     let revealTimers = [];
-    const shownPoints = $derived(results.slice(0, revealed).reduce((sum, r) => sum + r.points, 0));
+    const shownPoints = $derived(results.slice(0, tallied).reduce((sum, r) => sum + r.points, 0));
 
     function stopReveal() {
       revealTimers.forEach(clearTimeout);
       revealTimers = [];
     }
 
-    function startReveal() {
+    /** Counts every answer again into the final score, then plays the round's ending sound. */
+    function startTally() {
       stopReveal();
-      revealed = 0;
+      tallied = 0;
       revealDone = false;
-      revealStart = performance.now();
       const count = results.length;
       const points = roundPoints;
       for (let k = 0; k < count; k++) {
         revealTimers.push(setTimeout(() => {
-          revealed = k + 1;
+          tallied = k + 1;
+          tallyAt[k] = performance.now();
           sounds.plot(k);
-        }, k * REVEAL_GAP));
+        }, TALLY_DELAY + k * TALLY_GAP));
       }
       revealTimers.push(setTimeout(() => {
         revealDone = true;
         if (points >= GREAT_ROUND) sounds.great();
         else if (points >= BAD_ROUND) sounds.ok();
         else sounds.bad();
-      }, (count - 1) * REVEAL_GAP + 450));
+      }, TALLY_DELAY + (count - 1) * TALLY_GAP + 450));
     }
+
+    /** Colour of progress square k: white for the first word, through to accent red for the last. */
+    const squareColor = (/** @type {number} */ k) =>
+      `color-mix(in srgb, var(--accent-hover) ${Math.round((k / (PLOT_WORDS - 1)) * 100)}%, #ffffff)`;
 
     function startRound() {
       stopReveal();
-      revealed = 0;
       revealDone = false;
       if (playtest) {
         round = playtest[playtestIndex];
@@ -278,9 +303,13 @@
         return;
       }
       placed = round.words.map(() => null);
-      finished = false;
       shown = 0;
-      dealNext();
+      answered = 0;
+      tallied = 0;
+      selected = -1;
+      answerAt = [];
+      tallyAt = [];
+      // no word yet: the player presses PLACE WORD for the first one
     }
 
     // rounds already played in this browser are skipped until the whole deck has been seen
@@ -309,20 +338,43 @@
       return pick;
     }
 
-    /** Puts the next word on the board, at the centre, and selects it. */
-    function dealNext() {
-      if (!round || finished || shown >= round.words.length) return;
+    /** PLACE WORD: puts the next word on the board, at the centre, and selects it. */
+    function placeWord() {
+      if (!round || placing || shown >= round.words.length) return;
+      sounds.guess();
       placed[shown] = [0, 0, 0];
       selected = shown;
       shown += 1;
     }
 
-    function submit() {
-      if (finished) return;
-      if (playtest) localStorage.setItem(PLAYTEST_STORE, String(playtestIndex + 1));
-      finished = true;
-      total += roundPoints;
-      startReveal();
+    /** SUBMIT: scores the word being placed, shows its answer and locks it; after the last, the tally. */
+    function submitWord() {
+      if (!round || !placing) return;
+      const k = answered;
+      answerAt[k] = performance.now();
+      sounds.plot(k);
+      answered += 1;
+      selected = -1;
+      if (answered >= round.words.length) {
+        if (playtest) localStorage.setItem(PLAYTEST_STORE, String(playtestIndex + 1));
+        total += roundPoints;
+        recordRound({
+          at: new Date().toISOString(),
+          version: ROUNDS_VERSION,
+          mode: playtest ? 'playtest' : 'round',
+          id: round.id,
+          theme: round.theme,
+          axes: round.axes,
+          words: round.words,
+          targets: round.targets,
+          guesses: $state.snapshot(placed),
+          distances: results.map((r) => Math.round(r.distance * 1000) / 1000),
+          points: results.map((r) => r.points),
+          total: roundPoints
+        });
+        guessCount += 1;
+        startTally();
+      }
     }
 
     // the game fills the window, so lock page scrolling only while the game is showing
@@ -369,6 +421,8 @@
 
       const params = new URLSearchParams(location.search);
       const seed = params.get('seed');
+      showGuessLink = import.meta.env.DEV || params.has('guesses');
+      guessCount = savedGuesses().length;
       if (seed !== null) rng = seededRng(Number(seed));
       // ?v= versions the browser cache: a rebuilt rounds file never mixes with a cached old one
       loadRounds(asset('data/rounds.json') + `?v=${ROUNDS_VERSION}`)
@@ -622,13 +676,15 @@
             toThree(p, slot.dot.position);
             setSegment(slot.drop, slot.dot.position, v1.copy(slot.dot.position).setY(0));
           }
-          const isSelected = k === selected && !finished;
+          const isSelected = k === selected && k >= answered; // scored words are locked
           slot.dot.material = isSelected ? selectedMat : dotMat;
           setText(slot.label.el, label(r.words[k]));
           slot.label.el.classList.toggle('selected', isSelected);
-          // answers fade in one at a time after Submit
-          const shownAnswer = finished && k < revealed;
-          const fade = shownAnswer ? Math.min(1, Math.max(0, (performance.now() - revealStart - k * REVEAL_GAP) / REVEAL_FADE)) : 0;
+          // a word's answer fades in when it's submitted, and swells briefly while the tally counts it
+          const now = performance.now();
+          const shownAnswer = k < answered;
+          const fade = shownAnswer ? Math.min(1, Math.max(0, (now - answerAt[k]) / REVEAL_FADE)) : 0;
+          const pulse = k < tallied ? Math.max(0, 1 - (now - tallyAt[k]) / TALLY_PULSE) : 0;
           slot.answer.visible = shownAnswer;
           slot.link.visible = shownAnswer && !!p;
           slot.answerDrop.visible = shownAnswer;
@@ -636,7 +692,7 @@
           slot.linkMat.opacity = fade;
           slot.answerDropMat.opacity = 0.35 * fade;
           slot.answerLabel.el.style.opacity = String(fade);
-          slot.answer.scale.setScalar(0.4 + 0.6 * fade);
+          slot.answer.scale.setScalar((0.4 + 0.6 * fade) * (1 + 0.6 * pulse));
           if (shownAnswer) {
             toThree(r.targets[k], slot.answer.position);
             // line down to the floor, like the player's dots have
@@ -647,7 +703,7 @@
           }
         });
         const sel = selected >= 0 ? placed[selected] : null;
-        gizmo.visible = !finished && !!sel;
+        gizmo.visible = selected >= answered && !!sel;
         if (sel) {
           toThree(sel, gizmo.position);
           // keep the arrows the same size on screen at any zoom
@@ -712,8 +768,9 @@
           const hit = raycaster.intersectObjects(handles, false)[0];
           if (hit) return /** @type {any} */ (hit.object.userData);
         }
-        if (!finished) {
-          const words = slots.filter((s) => s.dot.visible).map((s) => s.hit);
+        if (placing) {
+          // only the word being placed can be picked; scored words are locked
+          const words = [slots[shown - 1].hit];
           const hit = raycaster.intersectObjects(words, false)[0];
           if (hit) return /** @type {any} */ (hit.object.userData);
         }
@@ -1135,6 +1192,20 @@
         margin: 0.45rem 0 0;
         font-size: 0.7rem;
     }
+    /* small text button under the final score (guess log download) */
+    .link {
+        margin: 0.35rem 0 0;
+        padding: 0;
+        border: none;
+        background: none;
+        font: inherit;
+        font-size: 0.7rem;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+    .link:hover {
+        color: var(--text);
+    }
     /* drag hint, bottom left */
     .drag-hint {
         position: absolute;
@@ -1164,6 +1235,33 @@
         font-size: 1.15rem;
         letter-spacing: 0.12em;
         white-space: nowrap;
+    }
+    /* progress squares: one per word, coloured white to red (--sq, set per square) */
+    .progress {
+        display: flex;
+        justify-content: center;
+        gap: 0.4rem;
+        margin: 0 0 0.6rem;
+    }
+    .sq {
+        width: 0.7rem;
+        height: 0.7rem;
+        box-sizing: border-box;
+        border: 1.5px solid var(--sq);
+        border-radius: 2px;
+        opacity: 0.3;
+        transition: opacity 0.25s, background-color 0.25s, transform 0.2s, box-shadow 0.2s;
+    }
+    .sq.now {
+        opacity: 1; /* the word being placed */
+    }
+    .sq.done {
+        opacity: 1;
+        background: var(--sq);
+    }
+    .sq.counted {
+        transform: scale(1.35); /* the answer the final tally is counting */
+        box-shadow: 0 0 6px var(--sq);
     }
     /* the final score, shown once every answer is in */
     .final {

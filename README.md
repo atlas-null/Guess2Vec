@@ -25,7 +25,7 @@ There is **no backend**. The website is fully static: it loads the rounds file a
 
 ### Game design
 
-**Constellation (home page).** Five compass words sit at the ends of the axes (±x, ±y, +z). The player drags five words into place with x/y/z arrows in 0.1 steps. Each word's answer position is how much more it relates to one end of an axis than the other, using General 3C's cosine scores. Guesses score by distance: Bullseye ≤ 0.15 (100), Near miss ≤ 0.35 (50), Same region ≤ 0.6 (20), plus +10 for the answer's quadrant or +5 for its half. Answers fade in one at a time with sounds, then the panel shows the final score. Full details are in [GAME.md](GAME.md).
+**Constellation (home page).** Five compass words sit at the ends of the axes (±x, ±y, +z). Five times, the player places a word with x/y/z arrows in 0.1 steps and submits it to see the model's answer. Each word's answer position is how much more it relates to one end of an axis than the other, using General 3C's cosine scores. Guesses score by distance: Bullseye ≤ 0.15 (100), Near miss ≤ 0.35 (50), Same region ≤ 0.6 (20), plus +10 for the answer's quadrant or +5 for its half. After the fifth, the answers are counted again with sounds and the panel shows the final score. Full details are in [GAME.md](GAME.md).
 
 ---
 

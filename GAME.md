@@ -10,16 +10,18 @@ The home page of Guess2Vec is a 3D word-placement game called Constellation. Thi
 
 ### A round
 
-1. **Theme.** The game picks a theme word, for example *mosquito*. The theme is hidden until Submit.
+1. **Theme.** The game picks a theme word, for example *mosquito*. The theme is hidden (the dev server shows it after the round).
 2. **Compass words (boundary words).** These are five words at the ends of the axes:
    - one at each end of the x axis
    - one at each end of the y axis
    - one at the top of the z axis
 
    The game is always a half sphere, so z only goes up from the floor. There is no full-sphere mode.
-3. **Words to place, one at a time.** There are five words, related to the theme or the compass words. Only the first is dealt at the start, at the origin and already selected.
-4. **Placing.** The player drags the selected word's x/y/z arrows in steps of 0.1, inside the dome. **Next word** in the panel deals the next word at the origin. Any word already dealt can be clicked in the scene and moved again until Submit.
-5. **Submit.** The button turns into Submit once all five are dealt. The model's positions (the "answers") fade in one at a time in accent red, 0.55 s apart, each with a line from the guess, the points on its label and the plot sound (`static/sounds/plot.mp3`), each a step higher than the last. The round score counts up as they appear. After the last answer, the round gets a sound for how it went: 200+ (about the player's top quarter) plays a rattle, a pop and a bright chord; 80–199 a single soft ding; under 80 a dull thud. The three ending sounds are synthesized in `src/lib/sounds.ts`; Play on the start screen plays `static/sounds/startup.mp3`, and each Next word click plays `static/sounds/guess.mp3`. The three files are from Pixabay (Pixabay Content License, credited on the About page). Timings and thresholds are at the top of the page script. The guess is scored by its straight-line distance from the answer:
+3. **Five turns of place, then submit.** There are five words, related to the theme or the compass words. The board starts empty.
+   - **PLACE WORD** puts the next word at the origin, selected (and plays `static/sounds/guess.mp3`).
+   - The player drags its x/y/z arrows in steps of 0.1, inside the dome.
+   - **SUBMIT** scores that word: the model's position (its "answer") fades in in accent red, with a line from the guess, the points on its label and the plot sound (`static/sounds/plot.mp3`), a step higher for each word. The word is then locked.
+4. **Final tally.** After the fifth answer, the game counts all five again, one every 0.45 s with the same rising sound: each answer swells as it's counted and the round score counts up. Then the round gets a sound for how it went: 200+ (about the player's top quarter) plays a rattle, a pop and a bright chord; 80–199 a single soft ding; under 80 a dull thud. The three ending sounds are synthesized in `src/lib/sounds.ts`; Play on the start screen plays `static/sounds/startup.mp3`. The three files are from Pixabay (Pixabay Content License, credited on the About page). Timings and thresholds are at the top of the page script. The guess is scored by its straight-line distance from the answer:
 
    | Tier | Distance | Points |
    |---|---|---|
@@ -38,9 +40,9 @@ The home page of Guess2Vec is a 3D word-placement game called Constellation. Thi
    The bonuses don't stack, and a coordinate of exactly 0 counts as neither side, so a word left at the centre earns none (`QUADRANT_BONUS`, `HALF_BONUS` in `constellation.ts`). The best possible round is 550 points. Replayed on 100 guesses from an earlier playtest, 39 earned the quadrant bonus and 47 the half bonus. The lead over a centre-only player grew slightly (2,335).
 
 **The panel** is a small card at the top right:
-- while placing, only the current word, its number (2/5) and one button (**Next word**, then **Submit**), so the card stays narrow
-- during the reveal, the round score counting up and how many answers are in
-- once the last answer is in, the card slides open to show the final score, the scoring details (`≤0.15 +100 · ≤0.35 +50 · ≤0.6 +20 · quadrant +10 · half +5`), the total and **New round**
+- the word being placed (if any), a row of five progress squares and one button (**PLACE WORD**, then **SUBMIT**), so the card stays narrow. The squares run from white to accent red: outlined and faint until their word is placed, outlined in full while it's being placed, filled once it's scored, and enlarged while the final tally counts it
+- during the tally, the round score counting up
+- once every answer is counted, the card slides open to show the final score, the scoring details (`≤0.15 +100 · ≤0.35 +50 · ≤0.6 +20 · quadrant +10 · half +5`), the total and **New round**
 
 
 ### Where the answer positions come from
@@ -50,17 +52,10 @@ The home page of Guess2Vec is a 3D word-placement game called Constellation. Thi
    - `gap` is `score(word, + end) − score(word, − end)`
    - `scale` is the 98th percentile of |gap| across all 168,255 keys
 
-   tanh is a smooth S-curve, so strong leanings approach ±1 without being pinned there.
-
-   This replaced "divide by the 90th percentile, then clamp to [−1, 1]" (the release's reference rule) after the 2026-12-29 playtest. That rule pinned about half the answers into corners: almost every word in play is in the top 10% of gaps, so nearly all of them hit the clamp. With the new rule, the 50 saved guesses score 860 instead of 720, and corner answers drop from 24 to 15. A player who parks every word at the centre falls just as far behind as before.
-
-   This isn't the release's reference rule, so playtest mode recomputes each board's targets instead of using `boards.json`.
-3. **The z axis has no − end.** Its gap is `score(word, top word) − average score(word, the other four compass words)`. It goes through the same curve and stops at 0, the floor.
-4. **Distance from the centre comes from rank (radial scaling).** Steps 1–3 set each answer's direction. Its distance is set by how strongly it leans compared with the board's related words (the top 40 of each compass word). The weakest of those sit at 0.45 from the centre, the strongest at 0.95, and the rest in between, on the curve `0.45 + 0.5 × rank^0.6`.
-
-   Before this, a word leaning on two or three axes added up past 1 and was clipped to 0.95. Over 75% of playtest answers sat exactly on that cap, so answers always looked polarized. Replayed against the 85 saved guesses, radial scaling spreads answers the way the player places words: radius median 0.85 and 10th percentile 0.62, against the player's 0.85 and 0.61. It raises the player's points from 1,620 to 1,730 and keeps the lead over a centre-only player (1,270 vs 1,310). Pulling answers in further backfires. The tiers are absolute distances, so below a floor of about 0.35, parking every word at the centre beats playing.
-
-   `RADIAL_V1` in `constellation.ts` holds the settings. `LEGACY_RADIAL` turns it off and goes back to the 0.95 cap.
+   tanh is a smooth S-curve, so strong leanings approach ±1 without being pinned there. The release's reference rule (divide by the 90th percentile, clamp to [−1, 1]) puts about 95% of answers on the edge, because almost every word in play is in the top 10% of gaps.
+3. **Weak axes lean less (x and y).** Before the curve, a word's gap is multiplied by how related it is to the nearer end of the axis: a similarity of 0.15 or less gives no lean, 0.35 or more keeps the full gap, and it is linear in between. Without this, a word about equally unrelated to both ends still gets a visible lean from a tiny gap (*keg*: *ice cream* 0.296 vs *vinaigrette* 0.256). The scale is measured before the shrink. Settings: `WEAK_AXIS_V1` in `constellation.ts`.
+4. **The z axis has no − end.** Its gap is `score(word, top word) − average score(word, the other four compass words)`. It goes through the same curve and stops at 0, the floor.
+5. **Distance from the centre comes from rank (radial scaling).** Steps 1–4 set each answer's direction. Its distance is set by how strongly it leans compared with the board's related words (the top 40 of each compass word). The weakest of those sit at 0.45 from the centre, the strongest at 0.95, and the rest in between, on the curve `0.45 + 0.5 × rank^0.6`. Answers spread like players' placements (radius median 0.86, 10th percentile 0.67; only 2% on the 0.95 edge). Pulling answers in further backfires: the tiers are absolute distances, so below a floor of about 0.35, parking every word at the centre beats playing. Settings: `RADIAL_V1`.
 
 So a word's position does not say "how related is it to water". It says "is it more related to *water* than to the word at the other end of the axis?"
 
@@ -90,10 +85,11 @@ So a word's position does not say "how related is it to water". It says "is it m
   At least two must sit between axes, and at least two must rise off the floor. At most one word per round may land in a corner (one coordinate ≥ 0.9, or both floor coordinates ≥ 0.6). Without that limit, 42% of random-round answers were corners; with it, 20%.
 
   Compass pairs in random rounds are still weaker than the hand-made boards. Their two ends average 0.26 vector similarity against the boards' 0.56. Compass words come from only 8 candidates near the theme, so true opposites are rarely available. A hand-picked list of opposite pairs among the compass words would fix this.
-- **Playtesting.** On the dev server (`npm run dev`), you play the generated rounds by default. Nothing is saved. The panel shows the round id, and the theme after Submit. Add `?playtest` to replay the release's fixed boards instead. Those boards are hand-made and each one is a single tight category (five fruits, five joints).
+- **Playtesting.** On the dev server (`npm run dev`), you play the generated rounds by default. The panel shows the round id, and the theme once the round is done. Add `?playtest` to replay the release's fixed boards instead. Those boards are hand-made and each one is a single tight category (five fruits, five joints).
   - **Boards:** the release has 87 boards in `answers/boards.json`; B09 is left out by the release. Only the 43 half-sphere boards are played. They play in order and resume where you left off, and `?playtest=12` starts at the 12th board.
   - **Colours:** your dots are white and the model's answers are accent red. There are no expected or benchmark answers.
   - **Privacy:** the boards are only loaded on the dev server, never in a production build.
+- **Guess log.** Every finished round (board, compass words, the model's answers, your guesses, distances, points and rounds version) is saved by `src/lib/guesslog.ts` to this browser's local storage. On the dev server it is also appended to `guesses.jsonl` in the git-ignored release folder, through a small endpoint in `vite.config.ts`. A *Save guesses* link under the final score downloads the browser's log; it shows on the dev server, or on the live site with `?guesses`. The log is for checking whether answer placements are fair and for replaying guesses against engine changes.
 
 ### The model behind it (General 3C, `general-gen003c`)
 
@@ -137,7 +133,8 @@ That breaks down into three goals:
 
 ### Done in the game
 
-- **Answer positions:** tanh per axis, then radial scaling so answers spread like players' placements instead of sitting on the edge.
+- **Answer positions:** tanh per axis, the weak-axis shrink, then radial scaling so answers spread like players' placements instead of sitting on the edge.
+- **Guess log:** every finished round is saved for checking placements (see Playtesting).
 - **Word selection:** familiar-only neighbours, the corner limit, axis-end kinship, and selection v2 (no two words of the same kind, none too close to a compass word).
 - **Direction credit:** the quadrant (+10) and half (+5) bonuses reward the right side even when the distance is off.
 
@@ -169,7 +166,7 @@ The release ships blind prompt sheets in `prompts/` (word judgments and board pl
 
 - **Compass words:** leave out generic hub words, require a minimum concreteness rating, and prefer real opposites (a hand-picked list of opposite pairs among the compass words).
 - **Words to place:** only use words where the model is clearly decided (the best compass word wins by a clear margin).
-- **Explaining the answer after Submit:** show each word's top compass word and scores, so players see why.
+- **Explaining each answer after SUBMIT:** show each word's top compass word and scores, so players see why.
 
 ## 5. Recommended order
 

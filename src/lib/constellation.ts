@@ -5,7 +5,8 @@
 // places each one where they think it belongs. The model's answer for a word comes from its
 // scores (game.ts: General 3C cosine) against the compass words: on x and y, (score vs the + end) - (score vs the
 // - end); on z, how much more it scores with the top word than with the four around the floor.
-// Radial scaling then sets how far from the centre it sits.
+// Each gap goes through tanh (x and y gaps shrink first when the word relates weakly to both ends),
+// and radial scaling then sets how far from the centre it sits.
 //
 // Coordinates here are the game's own: x, y and z, with z pointing up. The page maps them
 // onto three.js axes. training/build_rounds.ts runs this engine offline to precompute rounds.
@@ -88,6 +89,19 @@ const TARGET_MAX = 0.95;
  */
 const SCALE_PERCENTILE = 0.98;
 const SCALE_GAIN = 1.5;
+/**
+ * Weak-axis shrink (2027-01-01). On x and y, a word's gap is multiplied by how related it is to the
+ * nearer end of the axis: stronger-end cosine at or below `low` leans 0, at or above `high` keeps its
+ * full gap, linear in between. Without it, a word about as unrelated to both ends (keg: ice cream
+ * 0.296 vs vinaigrette 0.256) still gets a visible lean from a tiny gap. Across placed words the
+ * stronger-end cosine runs p5 0.15, median 0.34, p90 0.51. The axis scale is measured before the shrink.
+ */
+export interface WeakAxis {
+	low: number;
+	high: number;
+}
+export const WEAK_AXIS_V1: WeakAxis = { low: 0.15, high: 0.35 };
+export const weakAxis: WeakAxis = { ...WEAK_AXIS_V1 };
 /**
  * At most this many words per round may land in a corner (one coordinate >= 0.9, or both floor
  * coordinates >= 0.6). The spread-out picking below otherwise favours corners: 42% of answers in
@@ -340,6 +354,12 @@ export function modelPositions(data: GameData, axes: Constellation['axes']): Vec
 		const sorted = Array.from(diff, Math.abs).sort((x, y) => x - y);
 		const scale = sorted[Math.floor(SCALE_PERCENTILE * (sorted.length - 1))] || 1;
 		const low = neg === null ? 0 : -1;
+		// weak-axis shrink (x and y): a word only loosely related to both ends leans less
+		if (neg !== null) {
+			const sn = scores(data, neg)!;
+			const span = weakAxis.high - weakAxis.low;
+			diff = diff.map((d, i) => d * Math.min(1, Math.max(0, (Math.max(sp[i], sn[i]) - weakAxis.low) / span)));
+		}
 		return diff.map((d) => Math.max(low, Math.tanh((SCALE_GAIN * d) / scale)));
 	});
 	const raw = Array.from({ length: data.count }, (_, i): Vec3 => [coords[0][i], coords[1][i], coords[2][i]]);

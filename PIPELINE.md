@@ -28,7 +28,7 @@ All of this lives in `src/lib/game.ts` and `src/lib/constellation.ts`; [GAME.md]
 
 1. **Scores:** cosine rows computed from the vectors on first use and cached.
 2. **Round:** a random theme, compass words drawn from its neighbors and arranged into readable axes, and five words to place that tie into the board without being the same kind of thing (selection v2). Neighbors are ranked only among familiar words (`ranked` in `GameData`); otherwise a word's closest 25 would be names and rare words that are never played.
-3. **Answer positions:** per-axis score gaps through tanh give the direction; radial scaling sets the distance from the centre by rank among the board's related words.
+3. **Answer positions:** each axis's score gap goes through tanh (98th-percentile scale, gain 1.5); on x and y the gap first shrinks when the word relates weakly to both ends; radial scaling then sets the distance from the centre by rank among the board's related words.
 
 ## 3. Building the rounds
 

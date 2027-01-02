@@ -47,6 +47,7 @@ function loadRelease(): GameData {
 }
 
 const data = loadRelease();
+const K = data.keys;
 console.log(`${data.count} keys, ${data.ranked!.length} ranked`);
 const toPlay = (id: string, c: Constellation, theme: string | null): PlayRound => ({
 	id,
