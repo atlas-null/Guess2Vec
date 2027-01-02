@@ -315,6 +315,47 @@
     // rounds already played in this browser are skipped until the whole deck has been seen
     const SEEN_STORE = `guess2vec-seen-${ROUNDS_VERSION}`;
 
+    // The round in progress is saved on every change, so a reload picks up where the player left off
+    // (same round, placed and submitted words, running total). A finished round comes back with its
+    // final score open; the tally isn't replayed.
+    const PROGRESS_STORE = `guess2vec-progress-${ROUNDS_VERSION}`;
+    $effect(() => {
+      if (!round) return;
+      const progress = { mode: playtest ? 'playtest' : 'round', id: round.id, placed: $state.snapshot(placed), shown, answered, total };
+      try {
+        localStorage.setItem(PROGRESS_STORE, JSON.stringify(progress));
+      } catch {
+        // storage full or blocked: the round just won't survive a reload
+      }
+    });
+
+    /** Restores the saved round in progress, if it belongs to the current deck; false if there is none. */
+    function resumeRound() {
+      let saved;
+      try {
+        saved = JSON.parse(localStorage.getItem(PROGRESS_STORE) ?? 'null');
+      } catch {
+        return false;
+      }
+      const source = playtest ? playtest : deck;
+      if (!saved || !source || saved.mode !== (playtest ? 'playtest' : 'round')) return false;
+      const found = source.find((r) => r.id === saved.id);
+      if (!found || !Array.isArray(saved.placed) || saved.placed.length !== found.words.length) return false;
+      if (playtest) playtestIndex = playtest.indexOf(found);
+      round = found;
+      placed = saved.placed;
+      shown = Math.max(0, Math.min(found.words.length, Number(saved.shown) || 0));
+      answered = Math.max(0, Math.min(shown, Number(saved.answered) || 0));
+      total = Number(saved.total) || 0;
+      selected = shown > answered ? shown - 1 : -1;
+      answerAt = found.words.map(() => 0); // already revealed: no fade-in
+      tallyAt = found.words.map(() => -1e9); // counted long ago: no pulse
+      stopReveal();
+      tallied = answered >= found.words.length ? answered : 0;
+      revealDone = answered >= found.words.length;
+      return true;
+    }
+
     /**
      * Picks a random round this browser hasn't played yet.
      * @param {import('#lib/rounds.ts').PlayRound[]} rounds
@@ -440,7 +481,8 @@
               notice = 'Playtest boards need the dev server (npm run dev) and the constellation-general-3c release folder.';
             }
           }
-          startRound();
+          // an explicit ?playtest=N board wins over the saved round
+          if ((params.get('playtest') ?? '') !== '' || !resumeRound()) startRound();
         })
         .catch((err) => {
           console.error(err);
